@@ -1,0 +1,26 @@
+{
+  "name": "抽奖摇号器 · 工作室",
+  "short_name": "抽奖摇号器",
+  "description": "现场抽奖与摇号：导入参与名单，设置多个奖项与数量，名字滚动抽取，抽中的人自动出池，结果可导出 CSV。纯前端，数据不出浏览器。",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#05070A",
+  "theme_color": "#05070A",
+  "icons": [
+    {
+      "src": "assets/app-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/app-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

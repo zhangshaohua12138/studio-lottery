@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<script>document.documentElement.classList.add('js');try{if(localStorage.getItem('theme')==='dark')document.documentElement.setAttribute('data-theme','dark')}catch(e){}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#FAF9F5">
+<title>抽奖摇号器 · 工作室</title>
+<meta name="description" content="现场抽奖与摇号：导入参与名单，设置多个奖项与数量，名字滚动抽取，抽中的人自动出池，结果可导出 CSV。纯前端，数据不出浏览器。">
+<meta name="application-name" content="抽奖摇号器">
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="抽奖摇号器">
+<link rel="apple-touch-icon" href="assets/app-icon-192.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23CC785C'/%3E%3Crect x='8' y='8' width='6' height='6' fill='%23FAF9F5'/%3E%3Crect x='18' y='8' width='6' height='6' fill='%23FAF9F5'/%3E%3Crect x='8' y='18' width='6' height='6' fill='%23FAF9F5'/%3E%3Crect x='18' y='18' width='6' height='6' fill='none' stroke='%23FAF9F5' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/style.css?v=20261209c">
+<link rel="stylesheet" href="assets/tool.css?v=20261209c">
+<style>
+.lot-prizes{margin-top:12px; display:grid; gap:8px}
+.lot-prize{display:flex; align-items:center; justify-content:space-between; gap:10px; border:1px solid var(--line);
+  background:var(--bg-2); padding:8px 10px; font-size:13.5px}
+.lot-prize b{font-weight:600}
+.lot-prize span{font-family:var(--mono); font-size:12px; color:var(--muted)}
+.lot-prize button{border:0; background:transparent; color:var(--muted); cursor:pointer; font-size:16px; line-height:1; padding:2px 4px}
+.lot-prize button:hover{color:#ff7b72}
+.lot-stage{border:1px solid var(--line); background:
+  radial-gradient(600px 260px at 50% 0%, rgba(72,199,255,.12), transparent 70%), var(--surface);
+  padding:clamp(24px,5vw,54px) 20px; text-align:center; position:relative; overflow:hidden}
+.lot-stage::before{content:""; position:absolute; inset:10px; border:1px solid var(--line-soft); pointer-events:none}
+.lot-kicker{font-family:var(--mono); font-size:12.5px; letter-spacing:.16em; color:var(--muted); text-transform:uppercase}
+.lot-name{margin:18px 0 24px; font-size:clamp(30px,6vw,72px); font-weight:800; letter-spacing:.06em; line-height:1.15;
+  color:var(--ink); font-variant-numeric:tabular-nums; min-height:1.2em; text-shadow:0 0 36px rgba(72,199,255,.25)}
+.lot-name.rolling{color:var(--accent)}
+.lot-btn{min-width:150px; justify-content:center}
+.lot-hint{margin-top:14px; font-size:12.5px; color:var(--muted)}
+.lot-results{margin-top:18px; display:grid; gap:10px}
+.lot-group{border:1px solid var(--line); background:var(--surface); padding:12px 14px}
+.lot-group h4{font-size:14px; font-weight:700; color:var(--accent); letter-spacing:.06em}
+.lot-group p{margin-top:6px; font-size:13.5px; line-height:1.9; color:var(--ink-soft); word-break:break-all}
+.lot-group p span{display:inline-block; margin:2px 6px 2px 0; padding:2px 8px; border:1px solid var(--line); background:var(--bg-2)}
+.lot-empty{padding:24px; border:1px dashed var(--line); text-align:center; color:var(--muted); font-size:13.5px}
+</style>
+</head>
+<body>
+<div class="progress" id="progress"></div>
+<a class="skip mono" href="#main">跳到正文</a>
+
+<header class="app-top">
+  <div class="wrap nav">
+    <a class="brand" href="https://studio.jevious.top/" aria-label="工作室 首页">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+        <rect x="1" y="1" width="30" height="30"/>
+        <rect x="8" y="8" width="6" height="6" fill="currentColor"/><rect x="18" y="8" width="6" height="6" fill="currentColor"/><rect x="8" y="18" width="6" height="6" fill="currentColor"/><rect x="18.9" y="18.9" width="4.2" height="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      </svg>
+      <span>
+        <span class="brand-name">工作室</span>
+        <span class="brand-sub">GOV / ENTERPRISE</span>
+      </span>
+    </a>
+    <span class="app-title">抽奖摇号器</span>
+    <div class="nav-tools">
+      <a class="ghost-link" href="https://studio.jevious.top/">
+        <span>返回官网</span>
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg>
+      </a>
+      <button class="icon-btn" id="themeBtn" type="button" aria-label="切换深浅色">
+        <svg id="themeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="app-main">
+  <div class="wrap">
+    <div class="app-head">
+      <h1>名单贴进来，<em>该谁中就是谁</em>。</h1>
+      <p class="lede">年会抽奖、活动摇号、培训分组，名单一贴，按奖项抽，抽中的人不再进池，结果直接导出。</p>
+      <div class="tl-note">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6.4"/><path d="M8 7.2v4M8 4.9v.9"/></svg>
+        <span>随机数来自浏览器加密随机源；名单和结果只存在本机，刷新前记得导出。</span>
+      </div>
+    </div>
+
+    <div class="tl-stage">
+      <aside class="tl-panel" aria-label="抽奖设置">
+        <div class="tl-panel-h"><b>名单与奖项</b><span>Step 01</span></div>
+        <div class="field">
+          <label for="ltPool">参与名单（一行一个）</label>
+          <textarea id="ltPool" name="pool" spellcheck="false">张建国
+李海涛
+王丽娟
+赵志强
+孙晓梅
+周国庆
+吴文博
+郑小燕
+冯立军
+陈慧敏
+褚明远
+卫思彤</textarea>
+          <span class="hint">重复的名字只算一次。</span>
+          <div class="btn-row"><label class="btn ghost sm" for="ltFile">导入 CSV<input id="ltFile" type="file" data-csv-target="#ltPool" accept=".csv,.txt,.tsv" hidden></label></div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="ltPrizeName">奖项名</label>
+            <input id="ltPrizeName" name="prize_name" type="text" value="三等奖" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="ltPrizeCount">数量</label>
+            <input id="ltPrizeCount" name="prize_count" type="number" min="1" max="50" value="3">
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="btn ghost sm" type="button" id="ltAddPrize">加入奖项</button>
+          <button class="btn ghost sm" type="button" id="ltClearPrizes">清空奖项</button>
+        </div>
+        <div id="ltPrizeList" class="lot-prizes"></div>
+      </aside>
+
+      <section class="tl-output" aria-live="polite">
+        <div class="tl-bar">
+          <span class="tl-hint" id="ltStatus">准备就绪</span>
+          <span class="tl-hint" id="ltPoolCount">池内 <b>12</b> 人</span>
+        </div>
+        <div class="lot-stage">
+          <p class="lot-kicker" id="lotKicker">下一个：三等奖</p>
+          <div class="lot-name" id="lotName">准备开始</div>
+          <button class="btn lot-btn" type="button" id="lotDraw">开始抽奖</button>
+          <p class="lot-hint">开始后名字滚动，再按一次停下并记入结果</p>
+        </div>
+        <div id="lotResults" class="lot-results"></div>
+        <div class="btn-row">
+          <button class="btn ghost sm" type="button" id="lotCsv">导出中奖名单 CSV</button>
+          <button class="btn ghost sm" type="button" id="lotReset">清空结果</button>
+        </div>
+      </section>
+    </div>
+
+    <div class="app-foot">
+<nav class="tool-switch" aria-label="小工具切换">
+      <span class="lb">更多小工具</span>
+        <a href="https://zhangshaohua12138.github.io/studio-material/">会议物料</a>
+        <a href="https://zhangshaohua12138.github.io/studio-checkin/">扫码签到</a>
+        <a href="https://zhangshaohua12138.github.io/studio-roster/">值班排班</a>
+        <a href="https://zhangshaohua12138.github.io/studio-track/">办事进度</a>
+        <a href="https://zhangshaohua12138.github.io/studio-survey/">满意度问卷</a>
+        <a href="https://zhangshaohua12138.github.io/studio-buzzer/">现场抢答</a>
+        <a href="https://zhangshaohua12138.github.io/studio-cert/">证书生成</a>
+        <a href="./" aria-current="page">抽奖摇号</a>
+        <a href="https://zhangshaohua12138.github.io/studio-merge/">名单合并</a>
+        <a href="https://zhangshaohua12138.github.io/studio-wheel/">幸运大转盘</a>
+        <a href="https://zhangshaohua12138.github.io/studio-scratch/">刮刮卡</a>
+      <button class="btn ghost sm tool-print" type="button" data-print>打印当前结果</button>
+    </nav>
+      <p class="app-copy">© 2026 工作室 · 演示数据，不采集信息 · <a href="https://studio.jevious.top/">studio.jevious.top</a></p>
+    </div>
+  </div>
+</main>
+
+<script src="assets/main.js?v=20261209d"></script>
+<script src="assets/tool-lottery.js?v=20261209a"></script>
+</body>
+</html>
