@@ -91,7 +91,7 @@ GitHub Pages：`main` 分支根目录，推送即自动更新。资源带 `?v=20
 - 滚动动画改用 `requestAnimationFrame`，可中途停下。
 - 新增数据层 `assets/store-lottery.js`（local / remote 双实现，失败自动回退），中奖记录统一从 `store.list('winners')` 渲染。
 - 新增 localStorage 持久化、使用说明折叠区、打印用中奖名单表。
-- 新增 `manifest.json`、`sw.js` 离线缓存，资源版本号统一为 `20261214n`。
+- 新增 `manifest.json`、`sw.js` 离线缓存，资源版本号统一为 `20261214a`。
 - 视觉统一到暖白 / 墨 / 陶土橙编辑风。
 
 ### 2026-12-09
