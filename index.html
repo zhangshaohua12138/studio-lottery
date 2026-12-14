@@ -14,8 +14,8 @@
 <meta name="apple-mobile-web-app-title" content="抽奖摇号器">
 <link rel="apple-touch-icon" href="assets/app-icon-192.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23CC785C'/%3E%3Crect x='8' y='8' width='6' height='6' fill='%23FAF9F5'/%3E%3Crect x='18' y='8' width='6' height='6' fill='%23FAF9F5'/%3E%3Crect x='8' y='18' width='6' height='6' fill='%23FAF9F5'/%3E%3Crect x='18' y='18' width='6' height='6' fill='none' stroke='%23FAF9F5' stroke-width='2'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/style.css?v=20261214l">
-<link rel="stylesheet" href="assets/tool.css?v=20261214l">
+<link rel="stylesheet" href="assets/style.css?v=20261214m">
+<link rel="stylesheet" href="assets/tool.css?v=20261214m">
 <style>
 /* ---- 抽奖专用 ---- */
 .app-intro{padding:clamp(20px,3vw,34px) 0 0; max-width:860px}
@@ -217,7 +217,7 @@
           <summary>抽取记录 · 可核对</summary>
           <div class="body">
             <table id="lotAuditTable">
-              <thead><tr><th>#</th><th>奖项</th><th>姓名</th><th>时间</th><th>随机种子</th></tr></thead>
+              <thead><tr><th>#</th><th>奖项</th><th>姓名</th><th>时间</th><th>池内人数</th><th>随机种子</th></tr></thead>
               <tbody></tbody>
             </table>
             <p class="note">每次抽取用浏览器加密随机源取一个 32 位种子，按 <code>种子 % 池内人数</code>（余数区间外重取一次）定位中奖者；种子与时间都存进记录，可与现场记录逐条对照。</p>
@@ -286,13 +286,15 @@
 
 <script>
 /* 数据层：默认连服务器，连不上才退本地（localStorage，前缀 studio-lottery-）。
-   现场多设备共用时改成 'remote' 并配好接口前缀（见 README「数据层」）。 */
-window.STUDIO_API = '/api';
+   这里必须写绝对地址：页面在 github.io 这类非同源域名下时，相对 '/api' 会打到页面自己
+   的域名（404）→ 数据层永远降级本地，多设备共享不成立（D-02）。
+   要换后端用 ?api=https://…/api，或临时切本地用 ?store=local。 */
+window.STUDIO_API = 'https://studio.jevious.top/api';
 </script>
-<script src="assets/main.js?v=20261214l"></script>
-<script src="assets/studio-store.js?v=20261214l"></script>
-<script src="assets/store-lottery.js?v=20261214l"></script>
-<script src="assets/tool-lottery.js?v=20261214l"></script>
+<script src="assets/main.js?v=20261214m"></script>
+<script src="assets/studio-store.js?v=20261214m"></script>
+<script src="assets/store-lottery.js?v=20261214m"></script>
+<script src="assets/tool-lottery.js?v=20261214m"></script>
 <script>
 /* 离线缓存：本地 file:// 打开时浏览器会拒绝注册，忽略即可 */
 if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {

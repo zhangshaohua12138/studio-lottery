@@ -12,9 +12,9 @@
 - **名单**：一行一人，支持「姓名,单位」两列（英文/中文逗号、制表符都认），也可导入 CSV（自动识别表头、UTF-8/GBK）。重名按第一次出现的一条计算。
 - **排除名单**：工作人员、已中奖者写进排除区，不参与抽取，也不占名额。
 - **多奖项**：奖项 + 数量，顺序即抽取顺序；抽满自动进入下一奖项。
-- **两种抽取方式**：按奖项逐个抽（每次一人，可中途停下）／一次性抽完（剩余名额连续抽完，适合赶时间）。
+- **两种抽取方式**：按奖项逐个抽（每次一人，可中途停下）／一次性抽完（剩余名额连续抽完，过程中按按钮可停）。
 - **不重复中奖**：抽中即出池。
-- **算法留痕**：每次抽取用 `crypto.getRandomValues` 取 32 位种子，记录种子与时间戳，可按 `种子 % 池内人数` 复核；页面内「抽取记录」可逐条查看。
+- **算法留痕**：每次抽取用 `crypto.getRandomValues` 取 32 位种子，记录种子、时间戳与当时池内人数，可按 `种子 % 池内人数` 复核；页面内「抽取记录」可逐条查看。
 - **结果**：中奖名单按奖项分组显示姓名 + 单位；导出 CSV（奖项、序号、姓名、单位、时间、种子）；打印中奖名单表。
 - **持久化**：名单、排除名单、奖项、中奖结果默认存服务器（连不上时存 `localStorage`，`studio-lottery-*`），刷新不丢；可「清空结果 / 恢复演示名单」。
 - **动画**：滚动用 `requestAnimationFrame` 驱动，不叠加定时器，掉帧也不会滚动加速。
@@ -39,21 +39,23 @@
 |---|---|
 | `get(key)` / `set(key, value)` | 名单、排除名单、奖项、抽取方式等配置 |
 | `list(collection)` | 读记录集合，如 `list('winners')` |
-| `push(collection, item)` | 追加一条记录（自动补 `id`、`createdAt`），如 `push('winners', {prize,name,dept,ts,seed,seq})` |
-| `remove(collection, id)` / `clear(collection)` | 删单条 / 清空集合 |
+| `push(collection, item)` | 追加一条记录（自动补 `id`、`createdAt`），如 `push('winners', {prize,name,dept,ts,seed,poolSize,seq})` |
+| `remove(collection, id)` / `clear(collection)` | 删单条 / 清空集合（DELETE 都带 `?session=`，只动当前场次） |
 
-两种实现，用 `window.STUDIO_STORE_MODE` 切换（默认 `local`，也可 `?store=remote` 临时试）：
+两种实现，用 `window.STUDIO_STORE_MODE` 或 `?store=` 切换（**默认 `remote`**，连不上自动降级 `local`；`?store=local` 强制纯本地）：
 
-- `local`：`localStorage`，键前缀 `studio-lottery-`，记录在 `studio-lottery-records-winners`。
-- `remote`：`fetch(`${window.STUDIO_API || '/api'}/lottery/...`)`
-  - `GET  /lottery/state?key=<key>` → `{ value }`
-  - `PUT  /lottery/state` body `{ key, value }`
-  - `GET  /lottery/items?collection=winners` → 数组
-  - `POST /lottery/items` body `{ collection, ...item }`
-  - `DELETE /lottery/items/<id>?collection=winners`
-  - `DELETE /lottery/items?collection=winners`（整集合清空）
+- `local`：`localStorage`，键按场次分：`studio-lottery-<场次>:c:winners` 存记录、`studio-lottery-<场次>:s:prizes` 存奖项（场次默认 `sYYYYMMDD`）。
+- `remote`：`fetch(`${window.STUDIO_API || 'https://studio.jevious.top/api'}/lottery/...`)`，每个请求都带 `session=<场次>`（默认 `sYYYYMMDD`，可用 `?session=` 覆盖）
+  - `GET  /lottery/state?key=<key>&session=<sid>` → `{ value }`
+  - `PUT  /lottery/state` body `{ key, value, session }`
+  - `GET  /lottery/items?collection=winners&session=<sid>` → `{ items: [...] }`
+  - `POST /lottery/items` body `{ collection, session, item }`
+  - `DELETE /lottery/items/<id>?session=<sid>`
+  - `DELETE /lottery/items?collection=winners&session=<sid>`（整集合清空）
 
-remote 请求失败（超时 5 秒 / 非 2xx）会自动回退 local，界面上那枚小标签会从「已连接」变成「本地模式（离线）」；中奖名单始终从 `list('winners')` 渲染，切回页面时自动拉一次最新记录，所以多台设备各抽各的也能汇总核对。
+`window.STUDIO_API` 必须写绝对地址 `https://studio.jevious.top/api`（`index.html` 已写死）：页面部署在 github.io 等非同源域名时，相对 `/api` 会请求到页面自己的域名并 404，数据层会一直降级本地、多设备共享不成立。要临时换后端用 `?api=https://…/api`。
+
+remote 请求失败（**超时 3500ms** / 非 2xx）会自动回退 local，界面上那枚小标签会从「已连接」变成「本地模式（离线）」；中奖名单始终从 `list('winners')` 渲染，切回页面时自动拉一次最新记录，所以多台设备各抽各的也能汇总核对。
 
 > 注意：remote 模式下每次抽取都会 `POST` 一条记录，多人同时抽时由服务端分配 `id`；本地缓存保留一份，断网也能继续抽并事后补传（后续版本）。
 
@@ -70,7 +72,7 @@ python -m http.server 8000
 
 ## 部署
 
-GitHub Pages：`main` 分支根目录，推送即自动更新。资源带 `?v=20261214a` 版本号，改样式/脚本后同步改这个版本号和 `sw.js` 里的 `CACHE` 名即可让老访客拿到新版。
+GitHub Pages：`main` 分支根目录，推送即自动更新。资源带 `?v=20261214m` 版本号，改样式/脚本后同步改这个版本号（`index.html` 内所有资源）和 `sw.js` 里的 `CACHE` 名 / `V` 即可让老访客拿到新版。
 
 ## 更新日志
 
@@ -82,7 +84,7 @@ GitHub Pages：`main` 分支根目录，推送即自动更新。资源带 `?v=20
 - 滚动动画改用 `requestAnimationFrame`，可中途停下。
 - 新增数据层 `assets/store-lottery.js`（local / remote 双实现，失败自动回退），中奖记录统一从 `store.list('winners')` 渲染。
 - 新增 localStorage 持久化、使用说明折叠区、打印用中奖名单表。
-- 新增 `manifest.json`、`sw.js` 离线缓存，资源版本号统一为 `20261214a`。
+- 新增 `manifest.json`、`sw.js` 离线缓存，资源版本号统一为 `20261214m`。
 - 视觉统一到暖白 / 墨 / 陶土橙编辑风。
 
 ### 2026-12-09

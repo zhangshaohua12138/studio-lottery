@@ -43,6 +43,7 @@
   var rolling = false;
   var busy = false;
   var rollStop = false;
+  var runToken = 0;   // stamp for drawAll loops; a newer run or a reset invalidates older ones
 
   /* ---------- 工具 ---------- */
   function esc(s) {
@@ -81,9 +82,20 @@
     return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  /* seq comes from the in-memory mirror, not the last fetched list: two quick draws in remote
+     mode must not race for the same number */
   function nextSeq() {
     return S.winners.reduce(function (m, w) { return Math.max(m, Number(w.seq) || 0); }, 0) + 1;
   }
+  /* D-08: ts is the real wall-clock order across devices; seq only breaks ties.
+     Records without ts sort by seq so old data keeps its order. */
+  function orderKey(r) { return Number(r.ts) || (Number(r.seq) || 0); }
+  function newestFirst(a, b) {
+    var d = orderKey(b) - orderKey(a);
+    if (d) return d;
+    return (Number(b.seq) || 0) - (Number(a.seq) || 0);
+  }
+  function oldestFirst(a, b) { return -newestFirst(a, b); }
 
   /* ---------- 名单 ---------- */
   var HEADER_RE = /^(序号|编号|姓名|名字|name|单位|部门)$/i;
@@ -95,6 +107,10 @@
       line = line.trim();
       if (!line) return;
       var parts = line.split(/[,\t，;；]+/);
+      if (parts.length && parts[0]) parts[0] = parts[0].trim();
+      /* D-04: spreadsheets exported with a leading index column: "1,张三,办公室".
+         A bare number is never a person's name, so drop that column instead of taking it as one. */
+      if (parts.length >= 2 && /^\d+$/.test(parts[0] || '')) parts.shift();
       var name = (parts[0] || '').trim();
       var unit = (parts[1] || '').trim();
       if (!name || HEADER_RE.test(name)) return;
@@ -123,49 +139,91 @@
     S.winners.forEach(function (w) { won[w.name] = 1; });
     return people().filter(function (p) { return !excl[p.name] && !won[p.name]; });
   }
-  function nextPrize() {
-    for (var i = 0; i < S.prizes.length; i++) {
-      if (winnersOf(S.prizes[i].name).length < S.prizes[i].count) return S.prizes[i];
+  /* D-01: prizes are addressed by name, so one name must mean one prize — ltAddPrize merges same-name
+     entries. Even so, several entries can share a name (old saved data, or a name added after winners
+     were already drawn), so same-name entries must READ from the end of one shared list instead of
+     each counting the same winners from 0. */
+  function prizeQuota(list) {
+    for (var i = 0; i < list.length; i++) {
+      if (winnersOf(list[i].name).length < list[i].count) return list[i];
+    }
+    return null;
+  }
+  function nextPrize() { return prizeQuota(S.prizes); }
+  /* how many winners a prize has, counted so that a split quota still points at the right slice */
+  function quotaLine(p) {
+    var same = S.prizes.filter(function (x) { return x.name === p.name; });
+    if (same.length <= 1) return null;
+    var start = 0;
+    for (var i = 0; i < same.length; i++) {
+      start += same[i].count;
+      if (same[i] === p) return { start: start - p.count, end: start };
     }
     return null;
   }
 
-  /* ---------- 渲染 ---------- */
+  /* quotaLine is circular in the DOM-free mental model, so resolve each entry's index once here */
   function renderPrizes() {
     if (!S.prizes.length) {
       prizeListEl.innerHTML = '<p class="hint">还没有奖项，先在上面加一个。</p>';
       return;
     }
     prizeListEl.innerHTML = S.prizes.map(function (p, i) {
-      var n = winnersOf(p.name).length;
-      var done = n >= p.count;
+      var same = S.prizes.filter(function (x) { return x.name === p.name; });
+      var n, done, label;
+      if (same.length > 1) {
+        /* 同名被拆成多段（旧数据/先抽后加）：显示「已抽 / 同名名额合计」，该名字的总量 */
+        var total = winnersOf(p.name).length;
+        var all = same.reduce(function (s, x) { return s + x.count; }, 0);
+        n = total;
+        done = total >= all;
+        label = n + ' / ' + all;
+      } else {
+        n = winnersOf(p.name).length;
+        done = n >= p.count;
+        label = n + ' / ' + p.count;
+      }
       return '<div class="lot-prize"><b>' + esc(p.name) + '</b>' +
-        '<span' + (done ? ' style="color:var(--accent)"' : '') + '>' + n + ' / ' + p.count + '</span>' +
+        '<span' + (done ? ' style="color:var(--accent)"' : '') + '>' + label + '</span>' +
         '<button type="button" data-i="' + i + '" aria-label="移除 ' + esc(p.name) + '">×</button></div>';
     }).join('');
   }
 
   function renderResults() {
-    var groups = S.prizes.filter(function (p) { return winnersOf(p.name).length; });
+    /* 奖项还在的按奖项配置顺序分组；奖项已删、记录还在的归到「其他奖项」，不丢人 */
+    var live = {};
+    var groups = S.prizes.filter(function (p) {
+      if (live[p.name]) return false;
+      live[p.name] = 1;
+      return winnersOf(p.name).length;
+    }).map(function (p) { return { name: p.name, list: winnersOf(p.name) }; });
+    var orphanN = 0;
+    S.winners.forEach(function (w) { if (!live[w.prize]) orphanN++; });
+    if (orphanN) {
+      groups.push({
+        name: '已删除奖项',
+        list: S.winners.filter(function (w) { return !live[w.prize]; }).sort(oldestFirst)
+      });
+    }
     if (!groups.length) { resultsEl.innerHTML = ''; return; }
-    resultsEl.innerHTML = groups.map(function (p) {
-      var list = winnersOf(p.name);
-      return '<div class="lot-group"><h4>' + esc(p.name) + ' · ' + list.length + ' 人</h4><p>' +
-        list.map(function (w) {
+    resultsEl.innerHTML = groups.map(function (g) {
+      return '<div class="lot-group"><h4>' + esc(g.name) + ' · ' + g.list.length + ' 人</h4><p>' +
+        g.list.map(function (w) {
           return '<span>' + esc(w.name) + (w.dept ? '<i>' + esc(w.dept) + '</i>' : '') + '</span>';
         }).join('') + '</p></div>';
     }).join('');
   }
 
   function renderAudit() {
-    var rows = S.winners.slice().sort(function (a, b) { return (Number(b.seq) || 0) - (Number(a.seq) || 0); });
+    var rows = S.winners.slice().sort(newestFirst);
     if (!rows.length) {
-      auditBody.innerHTML = '<tr><td colspan="5" class="seed">还没有抽取记录。</td></tr>';
+      auditBody.innerHTML = '<tr><td colspan="6" class="seed">还没有抽取记录。</td></tr>';
       return;
     }
     auditBody.innerHTML = rows.slice(0, 40).map(function (r, i) {
       return '<tr><td class="seed">' + (rows.length - i) + '</td><td>' + esc(r.prize) + '</td><td>' + esc(r.name) +
-        '</td><td class="seed">' + esc(fmt(r.ts)) + '</td><td class="seed">' + esc(r.seed) + '</td></tr>';
+        '</td><td class="seed">' + esc(fmt(r.ts)) + '</td><td class="seed">' + esc(r.poolSize == null ? '—' : r.poolSize) +
+        '</td><td class="seed">' + esc(r.seed) + '</td></tr>';
     }).join('');
   }
 
@@ -194,7 +252,8 @@
   function paintButton() {
     if (!ready) { drawBtn.textContent = '加载中…'; return; }
     if (rolling) { drawBtn.textContent = '停下'; return; }
-    if (busy) { drawBtn.textContent = '抽取中…'; return; }
+    /* D-06: while drawAll is running the button stays clickable and reads 「停止」 */
+    if (busy) { drawBtn.textContent = '停止'; return; }
     if (!nextPrize()) { drawBtn.textContent = '全部抽完'; return; }
     drawBtn.textContent = S.mode === 'all' ? '一次性抽完' : '开始抽奖';
   }
@@ -211,8 +270,11 @@
       statusEl.textContent = '全部奖项已抽完';
       kickerEl.textContent = '全部抽完 · 共 ' + S.winners.length + ' 人';
     } else {
-      statusEl.textContent = '下一个：' + p.name + '（' + winnersOf(p.name).length + '/' + p.count + '）';
-      kickerEl.textContent = '下一个：' + p.name + '（剩 ' + (p.count - winnersOf(p.name).length) + ' 个名额）';
+      var line = quotaLine(p);
+      var got = winnersOf(p.name).length;
+      var need = line ? Math.min(p.count, Math.max(0, line.end - got)) : p.count - got;
+      statusEl.textContent = '下一个：' + p.name + '（' + got + '/' + (line ? line.end : p.count) + '）';
+      kickerEl.textContent = '下一个：' + p.name + '（剩 ' + need + ' 个名额）';
     }
   }
 
@@ -272,8 +334,11 @@
 
     rolling = true;
     rollStop = false;
+    stopped = false;    /* a fresh draw clears the 「已停止」 state */
     paintButton();
-    kickerEl.textContent = '正在抽：' + prize.name + '（' + (winnersOf(prize.name).length + 1) + '/' + prize.count + '）';
+    var line0 = quotaLine(prize);
+    kickerEl.textContent = '正在抽：' + prize.name + '（' + (winnersOf(prize.name).length + 1) + '/' +
+      (line0 ? line0.end : prize.count) + '）';
     statusEl.textContent = '滚动中…';
     nameEl.classList.add('rolling');
 
@@ -297,6 +362,7 @@
         dept: person.unit || '',
         ts: Date.now(),
         seed: pick.seed,
+        poolSize: remain.length,   /* D-03: 抽之前那一刻的池内人数，事后用 seed % poolSize 复算 */
         seq: nextSeq()
       };
 
@@ -308,33 +374,76 @@
         render();
         return true;
       });
+    }).then(function (ok) {
+      /* a stop click that landed while this draw was in flight must leave 「已停止」 on screen,
+         not the next-prize hint that render() just painted */
+      if (stopped) paintStopped();
+      return ok;
     });
   }
 
+  /* D-06: drawAll is interruptible — click the button again to stop after the current person.
+     D-07: when the pool runs out before all quotas are filled, say how many quotas are left. */
   function drawAll() {
+    var token = ++runToken;
     busy = true;
-    drawBtn.disabled = true;
     paintButton();
     var step = reduced() ? 260 : 560;
+    /* the queue stops on ANY of: a new run superseded us, a stop click cleared busy, or nothing
+       left to draw — the token alone is not enough because the in-flight draw re-enters here */
     var run = function () {
+      if (token !== runToken || !busy) return Promise.resolve();
       if (!nextPrize() || !remainingPeople().length) return Promise.resolve();
       return drawOne(step).then(function (ok) {
-        if (!ok) return;
+        if (!ok || token !== runToken || !busy) return;
         return sleep(180).then(run);
       });
     };
     return run().then(function () {
+      if (token !== runToken) return;      /* superseded by stop / reset: stopAll already painted the state */
       busy = false;
-      drawBtn.disabled = false;
       render();
       var p = nextPrize();
-      statusEl.textContent = p ? '还剩：' + p.name : '全部奖项已抽完';
+      if (!p) {
+        statusEl.textContent = '全部奖项已抽完';
+      } else {
+        var leftQuota = 0;
+        S.prizes.forEach(function (x) {
+          var l = quotaLine(x);
+          var got = winnersOf(x.name).length;
+          leftQuota += l ? Math.min(x.count, Math.max(0, l.end - got)) : Math.max(0, x.count - got);
+        });
+        statusEl.textContent = '池内人数不足，还剩 ' + leftQuota + ' 个名额未抽（' + p.name + '）';
+      }
     });
+  }
+  /* Stop keeps the person already drawn (its record is already pushed) and aborts the queue.
+     drawOne's own tail still runs, so busy/rolling are re-armed there — hence the token check
+     in drawAll's tail and the paintButton() after the in-flight draw lands. */
+  function stopAll() {
+    if (!busy && !rolling) return;
+    runToken++;          /* invalidate the queue; the in-flight drawOne still lands one person */
+    busy = false;
+    rollStop = true;
+    stopped = true;
+    paintStopped();
+  }
+  var stopped = false;   /* set by stopAll, cleared when the next draw starts */
+  function paintStopped() {
+    var p = nextPrize();
+    var l = p ? quotaLine(p) : null;
+    statusEl.textContent = p
+      ? '已停止，下一个：' + p.name + '（' + winnersOf(p.name).length + '/' + (l ? l.end : p.count) + '）'
+      : '已停止，全部奖项已抽完';
+    paintButton();
   }
 
   /* ---------- 交互 ---------- */
   drawBtn.addEventListener('click', function () {
-    if (!ready || busy) return;
+    if (!ready) return;
+    /* order matters: during drawAll a draw is always mid-roll, so check the queue first —
+       「停止」 must abort the batch, not merely skip the current roll */
+    if (busy) { stopAll(); return; }
     if (rolling) { rollStop = true; return; }
     if (!nextPrize()) { statusEl.textContent = '全部奖项已抽完，可清空结果重来'; return; }
     if (!remainingPeople().length) { statusEl.textContent = '池内没有人可抽'; return; }
@@ -380,24 +489,49 @@
     var count = parseInt($('#ltPrizeCount').value, 10);
     if (!name) { window.alert('先写奖项名。'); return; }
     if (!count || count < 1) { window.alert('数量至少 1。'); return; }
-    S.prizes.push({ name: name, count: Math.min(count, 50) });
+    /* D-01: same-name prizes share one winner list by name, so a second entry with the same name
+       would have its quota silently eaten — merge into the existing prize instead of pushing a twin */
+    var hit = null;
+    S.prizes.forEach(function (p) { if (p.name === name) hit = p; });
+    if (hit) {
+      hit.count = Math.min(50, hit.count + Math.min(count, 50));
+    } else {
+      S.prizes.push({ name: name, count: Math.min(count, 50) });
+    }
     $('#ltPrizeName').value = '';
     $('#ltPrizeCount').value = '1';
     store.set('prizes', S.prizes);
     render();
+    if (hit) statusEl.textContent = '同名奖项已合并：「' + name + '」共 ' + hit.count + ' 个名额';
   });
 
-  $('#ltClearPrizes').addEventListener('click', function () {
-    if (!ready || rolling || busy) return;
-    if (S.prizes.length && !window.confirm('清空所有奖项和中奖结果？')) return;
-    S.prizes = [];
+  /* 清空结果 / 清空奖项共用的收尾：作废进行中的批量循环，把界面回到初始态，
+     并用服务端/本地最新一次读回做核对（store.clear 失败不应让界面停在旧状态） */
+  function applyClearedState(keepPrizes) {
+    runToken++;
+    busy = false;
+    rolling = false;
+    rollStop = false;
+    if (!keepPrizes) S.prizes = [];
     store.set('prizes', S.prizes);
-    store.clear('winners').then(function () {
-      S.winners = [];
+    return store.clear('winners').then(function () {
+      return store.list('winners').catch(function () { return []; });
+    }).then(function (rows) {
+      S.winners = Array.isArray(rows) ? rows.filter(function (w) { return w && w.name && w.prize; }) : [];
+      if (S.winners.length) {
+        statusEl.textContent = '云端仍有 ' + S.winners.length + ' 条记录未删掉，请检查网络后重试';
+      }
       nameEl.textContent = '准备开始';
       unitEl.textContent = '';
       render();
     });
+  }
+
+  $('#ltClearPrizes').addEventListener('click', function () {
+    if (!ready || rolling || busy) return;
+    if (S.prizes.length && !window.confirm('清空所有奖项和中奖结果？')) return;
+    if (!S.prizes.length && !S.winners.length) return;
+    applyClearedState(false);
   });
 
   prizeListEl.addEventListener('click', function (e) {
@@ -425,20 +559,25 @@
     if (!ready || rolling || busy) return;
     if (!S.winners.length) { window.alert('还没有中奖结果。'); return; }
     if (!window.confirm('清空中奖结果（名单和奖项保留）？')) return;
-    store.clear('winners').then(function () {
-      S.winners = [];
-      nameEl.textContent = '准备开始';
-      unitEl.textContent = '';
-      render();
-    });
+    applyClearedState(true);
   });
 
   $('#lotCsv').addEventListener('click', function () {
     var rows = [['奖项', '序号', '姓名', '单位', '抽取时间', '随机种子']];
+    var live = {};
     S.prizes.forEach(function (p) {
+      if (live[p.name]) return;          // 同名多段只输出一次，按抽中顺序
+      live[p.name] = 1;
       winnersOf(p.name).forEach(function (w, i) {
-        rows.push([p.name, i + 1, w.name, w.dept || '', fmt(w.ts), w.seed == null ? '' : w.seed]);
+        rows.push([w.prize, i + 1, w.name, w.dept || '', fmt(w.ts), w.seed == null ? '' : w.seed]);
       });
+    });
+    /* 奖项已删、记录还在的也要导出，别漏人；序号按同名内顺序排到后面 */
+    S.winners.forEach(function (w) {
+      if (!live[w.prize]) {
+        rows.push([w.prize, rows.filter(function (r) { return r[0] === w.prize; }).length + 1,
+          w.name, w.dept || '', fmt(w.ts), w.seed == null ? '' : w.seed]);
+      }
     });
     if (rows.length === 1) { window.alert('还没有中奖结果。'); return; }
     var csv = rows.map(function (r) {
@@ -496,7 +635,7 @@
       b.setAttribute('aria-pressed', b.getAttribute('data-mode') === S.mode ? 'true' : 'false');
     });
 
-    var lastWinner = S.winners.slice().sort(function (a, b) { return (Number(a.seq) || 0) - (Number(b.seq) || 0); }).pop();
+    var lastWinner = S.winners.slice().sort(oldestFirst).pop();
     if (lastWinner) {
       nameEl.textContent = lastWinner.name;
       unitEl.textContent = lastWinner.dept || '';
