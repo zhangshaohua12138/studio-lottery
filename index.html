@@ -14,8 +14,8 @@
 <meta name="apple-mobile-web-app-title" content="抽奖摇号器">
 <link rel="apple-touch-icon" href="assets/app-icon-192.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23CC785C'/%3E%3Crect x='8' y='8' width='6' height='6' fill='%23FAF9F5'/%3E%3Crect x='18' y='8' width='6' height='6' fill='%23FAF9F5'/%3E%3Crect x='8' y='18' width='6' height='6' fill='%23FAF9F5'/%3E%3Crect x='18' y='18' width='6' height='6' fill='none' stroke='%23FAF9F5' stroke-width='2'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/style.css?v=20261214a">
-<link rel="stylesheet" href="assets/tool.css?v=20261214a">
+<link rel="stylesheet" href="assets/style.css?v=20261214l">
+<link rel="stylesheet" href="assets/tool.css?v=20261214l">
 <style>
 /* ---- 抽奖专用 ---- */
 .app-intro{padding:clamp(20px,3vw,34px) 0 0; max-width:860px}
@@ -199,7 +199,7 @@
         <div class="tl-bar">
           <span class="tl-hint" id="ltStatus">准备就绪</span>
           <div class="bar-right">
-            <span class="store-flag" id="storeStatus">本地模式</span>
+            <span class="store-flag" id="storeStatus">检查中</span>
             <span class="tl-hint" id="ltPoolCount">池内 <b>0</b> 人</span>
           </div>
         </div>
@@ -220,7 +220,7 @@
               <thead><tr><th>#</th><th>奖项</th><th>姓名</th><th>时间</th><th>随机种子</th></tr></thead>
               <tbody></tbody>
             </table>
-            <p class="note">每次抽取用浏览器加密随机源取一个 32 位种子，按 <code>种子 % 池内人数</code>（余数区间外重取一次）定位中奖者；种子与时间都存在本机，可与现场记录逐条对照。</p>
+            <p class="note">每次抽取用浏览器加密随机源取一个 32 位种子，按 <code>种子 % 池内人数</code>（余数区间外重取一次）定位中奖者；种子与时间都存进记录，可与现场记录逐条对照。</p>
           </div>
         </details>
 
@@ -236,12 +236,12 @@
       <summary><span class="ix">使用说明</span>三种场子怎么用这份工具</summary>
       <div class="body">
         <ol>
-          <li><b>适用场景：</b>年会抽奖、会议摇号分房、活动兑奖、分配任务名额。名单和结果只在本机浏览器里，不上传。</li>
+          <li><b>适用场景：</b>年会抽奖、会议摇号分房、活动兑奖、分配任务名额。名单与结果存到单位服务器，换设备也能逐条核对；现场断网时自动存本机。</li>
           <li><b>准备名单：</b>每行一人，可写「姓名,单位」（英文逗号、中文逗号、制表符都认），也可直接导入带表头的 CSV。重名按第一次出现的一条计算。</li>
           <li><b>设奖项：</b>先加「三等奖 / 3」，再加「二等奖 / 2」「一等奖 / 1」，顺序就是抽取顺序；点奖项后面的 × 可以删掉重来。</li>
           <li><b>现场操作：</b>逐个抽模式每按一次出一个人，同一奖项抽满自动切到下一项；一次性抽完模式适合时间紧的场合，会把剩余名额连续抽完并留在结果区。</li>
           <li><b>对账与留档：</b>抽完点「导出中奖名单 CSV」（奖项、序号、姓名、单位、时间、种子），或「打印中奖名单」直接出纸。展开「抽取记录」可逐条核对种子。</li>
-          <li><b>注意：</b>刷新不丢数据（存在本机 localStorage）；换电脑或换浏览器请先导出 CSV。清空浏览器数据会把记录一起清掉。</li>
+          <li><b>注意：</b>刷新不丢数据；换台电脑打开同一地址，中奖记录也在。重要场次仍建议导出 CSV 留档。</li>
         </ol>
       </div>
     </details>
@@ -285,14 +285,14 @@
 </main>
 
 <script>
-/* 数据层：默认本地（localStorage，前缀 studio-lottery-）。
+/* 数据层：默认连服务器，连不上才退本地（localStorage，前缀 studio-lottery-）。
    现场多设备共用时改成 'remote' 并配好接口前缀（见 README「数据层」）。 */
-window.STUDIO_STORE_MODE = 'local';
 window.STUDIO_API = '/api';
 </script>
-<script src="assets/main.js?v=20261214a"></script>
-<script src="assets/store-lottery.js?v=20261214a"></script>
-<script src="assets/tool-lottery.js?v=20261214a"></script>
+<script src="assets/main.js?v=20261214l"></script>
+<script src="assets/studio-store.js?v=20261214l"></script>
+<script src="assets/store-lottery.js?v=20261214l"></script>
+<script src="assets/tool-lottery.js?v=20261214l"></script>
 <script>
 /* 离线缓存：本地 file:// 打开时浏览器会拒绝注册，忽略即可 */
 if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {

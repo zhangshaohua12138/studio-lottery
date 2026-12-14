@@ -1,7 +1,7 @@
 /* 抽奖摇号器 · 离线缓存
    安装时预缓存应用壳（含版本号参数），导航请求网络优先、断网回退缓存 */
-var CACHE = 'studio-lottery-v20261214a';
-var V = '?v=20261214a';
+var CACHE = 'studio-lottery-v20261214l';
+var V = '?v=20261214l';
 var ASSETS = [
   './',
   './index.html',
@@ -10,6 +10,7 @@ var ASSETS = [
   './assets/tool.css' + V,
   './assets/main.js' + V,
   './assets/store-lottery.js' + V,
+  './assets/studio-store.js' + V,
   './assets/tool-lottery.js' + V,
   './assets/app-icon-192.png',
   './assets/app-icon-512.png'
