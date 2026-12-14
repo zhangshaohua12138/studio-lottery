@@ -96,6 +96,16 @@
     return (Number(b.seq) || 0) - (Number(a.seq) || 0);
   }
   function oldestFirst(a, b) { return -newestFirst(a, b); }
+  /* DEF-1: the printed sheet, the CSV and the audit table now share one numbering — the record's own
+     seq — so the same person reads as the same number everywhere. Ordering is ts-driven (KNOWN-1:
+     seq can tie across devices), and ties fall back to seq then name so three tables stay in step. */
+  function bySheetOrder(a, b) {
+    var d = orderKey(a) - orderKey(b);
+    if (d) return d;
+    d = (Number(a.seq) || 0) - (Number(b.seq) || 0);
+    if (d) return d;
+    return String(a.name || '').localeCompare(String(b.name || ''), 'zh-Hans-CN');
+  }
 
   /* ---------- 名单 ---------- */
   var HEADER_RE = /^(序号|编号|姓名|名字|name|单位|部门)$/i;
@@ -215,38 +225,49 @@
   }
 
   function renderAudit() {
-    var rows = S.winners.slice().sort(newestFirst);
+    /* same walk as the printed sheet / CSV (bySheetOrder), painted newest-first: the numbers line
+       up column-to-column and the order is just the mirror image */
+    var rows = S.winners.slice().sort(bySheetOrder).reverse();
     if (!rows.length) {
       auditBody.innerHTML = '<tr><td colspan="6" class="seed">还没有抽取记录。</td></tr>';
       return;
     }
-    auditBody.innerHTML = rows.slice(0, 40).map(function (r, i) {
-      return '<tr><td class="seed">' + (rows.length - i) + '</td><td>' + esc(r.prize) + '</td><td>' + esc(r.name) +
+    auditBody.innerHTML = rows.slice(0, 40).map(function (r) {
+      return '<tr><td class="seed">' + (Number(r.seq) || '—') + '</td><td>' + esc(r.prize) + '</td><td>' + esc(r.name) +
         '</td><td class="seed">' + esc(fmt(r.ts)) + '</td><td class="seed">' + esc(r.poolSize == null ? '—' : r.poolSize) +
         '</td><td class="seed">' + esc(r.seed) + '</td></tr>';
     }).join('');
   }
 
+  /* DEF-1 (方案 A): one walk over the winners for the sheet, the CSV and the audit table. Grouped by
+     prize is only visual — the 序号 column always carries the record's own seq, so a person reads the
+     same number on paper, in the CSV and in the audit table, even after a prize is deleted. */
+  function sheetGroups() {
+    var live = {};
+    var groups = [];
+    S.prizes.forEach(function (p) {
+      if (live[p.name]) return;
+      live[p.name] = 1;
+      var list = S.winners.filter(function (w) { return w.prize === p.name; }).sort(bySheetOrder);
+      if (list.length) groups.push({ name: p.name, list: list });
+    });
+    var orphans = S.winners.filter(function (w) { return !live[w.prize]; }).sort(bySheetOrder);
+    if (orphans.length) groups.push({ name: '已删除奖项', list: orphans });
+    return groups;
+  }
+
   function renderPrint() {
     var rows = [];
-    var n = 0;
-    S.prizes.forEach(function (p) {
-      winnersOf(p.name).forEach(function (w) {
-        n++;
-        rows.push('<tr><td class="num">' + n + '</td><td>' + esc(p.name) + '</td><td>' + esc(w.name) +
+    var total = 0;
+    sheetGroups().forEach(function (g) {
+      g.list.forEach(function (w) {
+        total++;
+        rows.push('<tr><td class="num">' + (Number(w.seq) || '—') + '</td><td>' + esc(w.prize) + '</td><td>' + esc(w.name) +
           '</td><td>' + esc(w.dept || '—') + '</td><td>' + esc(fmt(w.ts)) + '</td></tr>');
       });
     });
-    /* 配置里已删除、但记录还留着的奖项也补进纸面，免得漏人 */
-    S.winners.forEach(function (w) {
-      if (!S.prizes.some(function (p) { return p.name === w.prize; })) {
-        n++;
-        rows.push('<tr><td class="num">' + n + '</td><td>' + esc(w.prize) + '</td><td>' + esc(w.name) +
-          '</td><td>' + esc(w.dept || '—') + '</td><td>' + esc(fmt(w.ts)) + '</td></tr>');
-      }
-    });
     printBody.innerHTML = rows.join('') || '<tr class="empty-row"><td colspan="5"></td></tr>';
-    printMeta.textContent = '参与 ' + people().length + ' 人 · 中奖 ' + n + ' 人 · 生成于 ' + fmt();
+    printMeta.textContent = '参与 ' + people().length + ' 人 · 中奖 ' + total + ' 人 · 生成于 ' + fmt();
   }
 
   function paintButton() {
@@ -563,21 +584,13 @@
   });
 
   $('#lotCsv').addEventListener('click', function () {
+    /* DEF-1: 序号 = record seq (same number as the printed sheet and the audit table); the CSV keeps
+       prize grouping by emitting rows in the sheet's order instead of re-numbering per prize */
     var rows = [['奖项', '序号', '姓名', '单位', '抽取时间', '随机种子']];
-    var live = {};
-    S.prizes.forEach(function (p) {
-      if (live[p.name]) return;          // 同名多段只输出一次，按抽中顺序
-      live[p.name] = 1;
-      winnersOf(p.name).forEach(function (w, i) {
-        rows.push([w.prize, i + 1, w.name, w.dept || '', fmt(w.ts), w.seed == null ? '' : w.seed]);
+    sheetGroups().forEach(function (g) {
+      g.list.forEach(function (w) {
+        rows.push([w.prize, Number(w.seq) || '', w.name, w.dept || '', fmt(w.ts), w.seed == null ? '' : w.seed]);
       });
-    });
-    /* 奖项已删、记录还在的也要导出，别漏人；序号按同名内顺序排到后面 */
-    S.winners.forEach(function (w) {
-      if (!live[w.prize]) {
-        rows.push([w.prize, rows.filter(function (r) { return r[0] === w.prize; }).length + 1,
-          w.name, w.dept || '', fmt(w.ts), w.seed == null ? '' : w.seed]);
-      }
     });
     if (rows.length === 1) { window.alert('还没有中奖结果。'); return; }
     var csv = rows.map(function (r) {
@@ -621,7 +634,9 @@
   ]).then(function (r) {
     if (typeof r[0] === 'string') S.pool = r[0];
     if (typeof r[1] === 'string') S.excl = r[1];
-    if (Array.isArray(r[2]) && r[2].length) {
+    /* R-1: 清空奖项就是真的空。只看「存过没有」（是不是数组），不看「空不空」——
+       r[2] === null 表示这个 session 从没存过奖项，才用默认三项，别把首次打开也变成空白。 */
+    if (Array.isArray(r[2])) {
       S.prizes = r[2].filter(function (p) { return p && p.name; }).map(function (p) {
         return { name: String(p.name), count: Math.max(1, parseInt(p.count, 10) || 1) };
       });
