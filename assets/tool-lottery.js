@@ -194,7 +194,7 @@
         label = n + ' / ' + p.count;
       }
       return '<div class="lot-prize"><b>' + esc(p.name) + '</b>' +
-        '<span' + (done ? ' style="color:var(--accent)"' : '') + '>' + label + '</span>' +
+        '<span' + (done ? ' style="color:var(--accent-text)"' : '') + '>' + label + '</span>' +
         '<button type="button" data-i="' + i + '" aria-label="移除 ' + esc(p.name) + '">×</button></div>';
     }).join('');
   }
