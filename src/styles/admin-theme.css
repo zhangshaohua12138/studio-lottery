@@ -1,0 +1,184 @@
+/* 管理端内页主题 —— 参考教育平台后台的视觉语言：
+   鲜蓝顶栏 / 白色侧栏（选中项蓝色圆角药丸）/ 浅蓝渐变内容区 /
+   白色大圆角卡片 + 柔和阴影 / 粉彩点缀（蓝·粉·绿·橙）。
+   全部作用域限定在 .admin-shell 内，不影响登录页与打印纸面。 */
+
+.admin-shell {
+  --el-color-primary: #2f7bff;
+  --el-color-primary-light-3: #6aa5ff;
+  --el-color-primary-light-5: #95bfff;
+  --el-color-primary-light-7: #bfd7ff;
+  --el-color-primary-light-8: #d6e6ff;
+  --el-color-primary-light-9: #eaf2ff;
+  --el-color-primary-dark-2: #1f63d8;
+  --el-border-radius-base: 10px;
+  --el-border-color: #dbe7f7;
+  --el-border-color-light: #e3edfb;
+  --el-border-color-lighter: #ecf3fd;
+  --el-text-color-primary: #1d2b3a;
+  --el-text-color-regular: #42566b;
+  --el-text-color-secondary: #7d90a6;
+  --admin-blue: #2f7bff;
+  --admin-ink: #1d2b3a;
+  --admin-muted: #7d90a6;
+  --admin-shadow: 0 10px 30px -12px rgba(47, 123, 255, 0.18), 0 2px 8px rgba(47, 123, 255, 0.06);
+  font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  color: var(--admin-ink);
+}
+
+/* ---------- 通用卡片 / 区块标题 ---------- */
+.admin-shell .el-card {
+  border: 1px solid rgba(190, 215, 248, 0.55);
+  border-radius: 18px;
+  box-shadow: var(--admin-shadow);
+  background: rgba(255, 255, 255, 0.92);
+}
+.admin-shell .el-card__header {
+  border-bottom: 1px solid #e8f1fd;
+  padding: 16px 20px 12px;
+}
+.admin-shell .el-card__body {
+  padding: 18px 20px;
+}
+.admin-shell .sec-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--admin-ink);
+}
+.admin-shell .sec-title::before {
+  content: "";
+  width: 4px;
+  height: 16px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #3b8cff, #2f7bff);
+  flex: none;
+}
+
+/* ---------- Element Plus 控件 ---------- */
+.admin-shell .el-button {
+  border-radius: 10px;
+  font-weight: 500;
+}
+.admin-shell .el-button--primary:not(.is-link):not(.is-text) {
+  background: linear-gradient(135deg, #3b8cff, #2f7bff);
+  border-color: transparent;
+  color: #fff;
+  box-shadow: 0 6px 16px -6px rgba(47, 123, 255, 0.55);
+}
+.admin-shell .el-button--primary:not(.is-link):not(.is-text):hover,
+.admin-shell .el-button--primary:not(.is-link):not(.is-text):focus {
+  background: linear-gradient(135deg, #5599ff, #3b84ff);
+  border-color: transparent;
+  color: #fff;
+}
+/* link/text 型按钮不要底色，文字用主题蓝，保证清晰 */
+.admin-shell .el-button--primary.is-link,
+.admin-shell .el-button--primary.is-text {
+  background: none;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--admin-blue);
+}
+.admin-shell .el-button--primary.is-link:hover,
+.admin-shell .el-button--primary.is-text:hover {
+  background: none;
+  color: #1f6bf0;
+}
+.admin-shell .el-input__wrapper,
+.admin-shell .el-textarea__inner,
+.admin-shell .el-select__wrapper {
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px #dbe7f7 inset;
+  background: #fbfdff;
+}
+.admin-shell .el-input__wrapper.is-focus,
+.admin-shell .el-textarea__inner:focus,
+.admin-shell .el-select__wrapper.is-focused {
+  box-shadow: 0 0 0 1px var(--admin-blue) inset, 0 0 0 3px rgba(47, 123, 255, 0.14);
+}
+.admin-shell .el-alert {
+  border-radius: 14px;
+}
+.admin-shell .el-table {
+  --el-table-header-bg-color: #eef5ff;
+  --el-table-header-text-color: #33506e;
+  --el-table-border-color: #e3edfb;
+  --el-table-row-hover-bg-color: #f2f8ff;
+  border-radius: 12px;
+}
+.admin-shell .el-descriptions {
+  --el-descriptions-item-bordered-label-background: #eef5ff;
+}
+.admin-shell .el-descriptions__cell {
+  border-color: #e3edfb !important;
+}
+.admin-shell .el-checkbox__input.is-checked .el-checkbox__inner {
+  background-color: var(--admin-blue);
+  border-color: var(--admin-blue);
+}
+.admin-shell .el-breadcrumb__inner {
+  color: var(--admin-muted);
+}
+
+/* ---------- 侧栏菜单：选中项蓝色圆角药丸 ---------- */
+:is(.admin-shell, .menu-drawer) .side-menu {
+  --el-menu-bg-color: transparent;
+  --el-menu-text-color: #42566b;
+  --el-menu-hover-bg-color: #eef5ff;
+  --el-menu-active-color: #fff;
+  --el-menu-item-height: 44px;
+  --el-menu-sub-item-height: 40px;
+  border-right: 0;
+  background: transparent;
+}
+:is(.admin-shell, .menu-drawer) .side-menu .el-menu-item,
+:is(.admin-shell, .menu-drawer) .side-menu .el-sub-menu__title {
+  margin: 3px 6px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+:is(.admin-shell, .menu-drawer) .side-menu .el-menu-item .el-icon,
+:is(.admin-shell, .menu-drawer) .side-menu .el-sub-menu__title .el-icon {
+  font-size: 17px;
+  color: #8fb3e8;
+}
+:is(.admin-shell, .menu-drawer) .side-menu .el-menu-item:hover,
+:is(.admin-shell, .menu-drawer) .side-menu .el-sub-menu__title:hover {
+  background: #eef5ff;
+  color: var(--admin-blue);
+}
+:is(.admin-shell, .menu-drawer) .side-menu .el-menu-item.is-active {
+  background: linear-gradient(135deg, #3b8cff, #2f7bff);
+  color: #fff;
+  font-weight: 600;
+  box-shadow: 0 8px 18px -8px rgba(47, 123, 255, 0.65);
+}
+:is(.admin-shell, .menu-drawer) .side-menu .el-menu-item.is-active .el-icon {
+  color: #fff;
+}
+:is(.admin-shell, .menu-drawer) .side-menu .el-sub-menu .el-menu-item {
+  margin-left: 6px;
+  padding-left: 20px !important;
+  color: #7d90a6;
+  font-size: 13.5px;
+}
+:is(.admin-shell, .menu-drawer) .side-menu .el-sub-menu .el-menu-item.is-active {
+  color: #fff;
+}
+:is(.admin-shell, .menu-drawer) .side-menu.el-menu--collapse .el-menu-item,
+:is(.admin-shell, .menu-drawer) .side-menu.el-menu--collapse .el-sub-menu__title {
+  margin: 3px 4px;
+  padding: 0 !important;
+  justify-content: center;
+  border-radius: 12px;
+}
+:is(.admin-shell, .menu-drawer) .side-menu .el-sub-menu.is-active > .el-sub-menu__title {
+  color: var(--admin-blue);
+  font-weight: 600;
+}
+:is(.admin-shell, .menu-drawer) .side-menu .el-sub-menu.is-active > .el-sub-menu__title .el-icon {
+  color: var(--admin-blue);
+}

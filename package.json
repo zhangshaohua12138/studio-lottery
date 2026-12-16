@@ -1,0 +1,25 @@
+{
+  "name": "studio-lottery-vue",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "现场抽奖独立项目：摇号滚动 + 幸运大转盘 + 刮刮卡三合一，Vue 3 + Element Plus 管理端 + 大屏/手机刮卡页 + Node 零依赖后端",
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite",
+    "dev:server": "node --watch server/index.js",
+    "preview": "vite preview",
+    "start": "node server/index.js",
+    "test:smoke": "node scripts/smoke-test.mjs"
+  },
+  "dependencies": {
+    "@element-plus/icons-vue": "^2.3.1",
+    "element-plus": "^2.9.0",
+    "qrcode": "^1.5.4",
+    "vue": "^3.5.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.2.0",
+    "vite": "^6.0.0"
+  }
+}

@@ -1,99 +1,187 @@
-# 抽奖摇号器
+# 现场抽奖（studio-lottery-vue）
 
-现场抽奖与摇号：导入名单，设好奖项，一轮一轮抽或一次抽完，结果可核对、可导出、可打印。
-纯前端、零依赖，名单与中奖记录默认存到工作室的统一后端，连不上时才留在本机浏览器。
-
-- 官网入口：<https://studio.jevious.top/>
-- 在线使用：<https://zhangshaohua12138.github.io/studio-lottery/>
-- 演示数据，不采集任何个人信息
+抽奖摇号 + 幸运大转盘 + 刮刮卡**三合一**独立管理端：Vue 3 + Element Plus 管理端 +
+大屏页 + 手机刮卡页 + Node 原生 http 零依赖后端。同一场活动三种玩法可选，
+**全部随机判定在服务端**（crypto 随机），前端只做动画展示。
+视觉与「会议物料 / 扫码签到 / 值班排班」一致（网关控制台风登录页只输密钥、
+亮蓝顶栏 + 白色左菜单选中蓝药丸 + 浅蓝渐变粉彩卡片），密钥由服务端校验，前端包不含密钥。
 
 ## 功能
 
-- **名单**：一行一人，支持「姓名,单位」两列（英文/中文逗号、制表符都认），也可导入 CSV（自动识别表头、UTF-8/GBK）。重名按第一次出现的一条计算。
-- **排除名单**：工作人员、已中奖者写进排除区，不参与抽取，也不占名额。
-- **多奖项**：奖项 + 数量，顺序即抽取顺序；抽满自动进入下一奖项。
-- **两种抽取方式**：按奖项逐个抽（每次一人，可中途停下）／一次性抽完（剩余名额连续抽完，过程中按按钮可停）。
-- **不重复中奖**：抽中即出池。
-- **算法留痕**：每次抽取用 `crypto.getRandomValues` 取 32 位种子，记录种子、时间戳与当时池内人数，可按 `种子 % 池内人数` 复核；页面内「抽取记录」可逐条查看。
-- **结果**：中奖名单按奖项分组显示姓名 + 单位；导出 CSV（奖项、序号、姓名、单位、时间、种子）；打印中奖名单表。
-- **持久化**：名单、排除名单、奖项、中奖结果默认存服务器（连不上时存 `localStorage`，`studio-lottery-*`），刷新不丢；可「清空结果 / 恢复演示名单」。
-- **动画**：滚动用 `requestAnimationFrame` 驱动，不叠加定时器，掉帧也不会滚动加速。
-- **手机 / 打印 / 离线**：页面自适应，打印只出名单表；带 `manifest.json` 与 `sw.js`，装到桌面后可离线使用。
-
-## 使用场景
-
-年会抽奖、会议摇号（分房、分组、派车）、活动兑奖、任务名额分配等需要「当着大家的面抽、事后能对账」的场合。
-
-## 技术
-
-- 单个 `index.html` + `assets/tool-lottery.js`，共享 `assets/style.css`、`assets/tool.css`、`assets/main.js`（只读复用：主题、进度条、CSV 导入、打印入口）。
-- 数据层独立成 `assets/store-lottery.js`，业务代码不直接碰 `localStorage`。
-- 无构建、无依赖、无 CDN，不含外部字体与音频。
-- 打印用 `@media print` 只保留 `.sheet` 纸张区。
-
-## 数据层（本地 / 多设备共用）
-
-`assets/store-lottery.js` 暴露 `window.LotteryStore`，方法一律返回 Promise：
-
-| 方法 | 说明 |
-|---|---|
-| `get(key)` / `set(key, value)` | 名单、排除名单、奖项、抽取方式等配置 |
-| `list(collection)` | 读记录集合，如 `list('winners')` |
-| `push(collection, item)` | 追加一条记录（自动补 `id`、`createdAt`），如 `push('winners', {prize,name,dept,ts,seed,poolSize,seq})` |
-| `remove(collection, id)` / `clear(collection)` | 删单条 / 清空集合（DELETE 都带 `?session=`，只动当前场次） |
-
-两种实现，用 `window.STUDIO_STORE_MODE` 或 `?store=` 切换（**默认 `remote`**，连不上自动降级 `local`；`?store=local` 强制纯本地）：
-
-- `local`：`localStorage`，键按场次分：`studio-lottery-<场次>:c:winners` 存记录、`studio-lottery-<场次>:s:prizes` 存奖项（场次默认 `sYYYYMMDD`）。
-- `remote`：`fetch(`${window.STUDIO_API || 'https://studio.jevious.top/api'}/lottery/...`)`，每个请求都带 `session=<场次>`（默认 `sYYYYMMDD`，可用 `?session=` 覆盖）
-  - `GET  /lottery/state?key=<key>&session=<sid>` → `{ value }`
-  - `PUT  /lottery/state` body `{ key, value, session }`
-  - `GET  /lottery/items?collection=winners&session=<sid>` → `{ items: [...] }`
-  - `POST /lottery/items` body `{ collection, session, item }`
-  - `DELETE /lottery/items/<id>?session=<sid>`
-  - `DELETE /lottery/items?collection=winners&session=<sid>`（整集合清空）
-
-`window.STUDIO_API` 必须写绝对地址 `https://studio.jevious.top/api`（`index.html` 已写死）：页面部署在 github.io 等非同源域名时，相对 `/api` 会请求到页面自己的域名并 404，数据层会一直降级本地、多设备共享不成立。要临时换后端用 `?api=https://…/api`。
-
-remote 请求失败（**超时 3500ms** / 非 2xx）会自动回退 local，界面上那枚小标签会从「已连接」变成「本地模式（离线）」；中奖名单始终从 `list('winners')` 渲染，切回页面时自动拉一次最新记录，所以多台设备各抽各的也能汇总核对。
-
-> 注意：remote 模式下每次抽取都会 `POST` 一条记录，多人同时抽时由服务端分配 `id`；本地缓存保留一份，断网也能继续抽并事后补传（后续版本）。
+- **管理端**：密钥登录（服务端签发会话令牌，默认保留 7 天）；抽奖活动新建 / 编辑 / 开启关闭 / 删除；
+  活动设置：允许重复中奖开关、刮卡每人限次、刮卡中奖率。
+- **参与名单**：粘贴导入（姓名 / 单位 / 手机号，单位与手机号可空，支持 Excel 三列粘贴），
+  自动去重（有手机号按手机号、无手机号按姓名+单位），错误行报告，搜索 / 移除 / 清空，
+  名单标注「已中奖 / 奖池中」。
+- **奖品设置**：名称、等级、数量、转盘权重（默认等于数量，数量越多概率越大）；
+  可加「谢谢参与」作为转盘落空扇区（不计中奖、不扣数量）。
+- **三种玩法**（同一活动，管理端「开始抽奖」页签切换，大屏页同样可操作）：
+  1. **摇号 / 滚动抽奖**：大屏滚动名单，点「停」由服务端抽出中奖者；
+     可设一次抽 N 人，中奖者默认自动移出奖池（活动设置可改为允许重复中奖）。
+  2. **幸运大转盘**：Canvas 转盘，扇区按奖品权重分配角度与概率；
+     为指定参与者转，服务端先判定结果，动画再转到对应扇区停下。
+  3. **刮刮卡**：手机扫码进入刮卡页，填姓名/手机号后 Canvas 刮涂层开奖；
+     结果**服务端开卡时预先判定并封存**（不下发前端），刮开过半揭晓，防作弊；
+     每人限刮次数按手机号（无则姓名）服务端计数；也可大屏 / 管理端点击翻卡。
+- **中奖记录**：列表、按奖项 / 玩法 / 关键词筛选、按奖项统计（共多少 / 已抽 / 剩余）、
+  导出 CSV、删除单条（释放名额）、**清空重抽**（记录 + 刮卡次数一并重置）。
+- **大屏页**：免登录 token 链接（`#/screen/:token`，短链 `/screen/:token`），
+  深色喜庆大字：摇号滚动、转盘动画、翻卡、中奖名单墙，5 秒自动刷新统计。
+- **手机刮卡页**：免登录 token 链接（`#/scratch/:token`），二维码在活动概览下载 / 打印。
+  大屏与刮卡共用活动 token，泄露时在概览「更换链接」使旧码失效。
+- **后端**：Node 原生 http，零第三方依赖；JSON 文件持久化（原子写 + 备份轮转 + 损坏恢复）；
+  管理 API 鉴权、输入校验、限流（登录 10 次/5 分钟/IP、抽奖 120 次/分钟/IP、刮卡 60 次/分钟/IP）；
+  同时托管前端 `dist/` 静态文件，SPA fallback。
 
 ## 本地运行
 
-直接双击 `index.html` 即可（离线功能除外），或用静态服务：
-
 ```bash
-cd studio-lottery
-python -m http.server 8000
+npm install
+npm run build
+ACCESS_KEY=<管理员密钥> npm start        # 默认 http://127.0.0.1:8107/
+npm run test:smoke                      # 自测：登录/建活动/导入/三种玩法/记录/导出/大屏/静态资源
 ```
 
-打开 <http://localhost:8000/>。Service Worker 需要 http(s)，`file://` 下会自动跳过注册。
+开发模式（前端热更新，接口代理到 8107）：
 
-## 部署
+```bash
+ACCESS_KEY=<管理员密钥> npm run dev:server   # 终端 1：后端
+npm run dev                                  # 终端 2：前端 http://127.0.0.1:5177/
+```
 
-GitHub Pages：`main` 分支根目录，推送即自动更新。资源带 `?v=20261214n` 版本号，改样式/脚本后同步改这个版本号（`index.html` 内所有资源）和 `sw.js` 里的 `CACHE` 名 / `V` 即可让老访客拿到新版。
+> 未设置 `ACCESS_KEY` 时服务端随机生成密钥并打印到日志（重启即变），仅适合临时试用；
+> 正式部署必须注入固定密钥。密钥不要写进代码、不要提交到仓库。
 
-## 更新日志
+## 环境变量
 
-### 2026-12-15
+| 变量 | 默认 | 说明 |
+|---|---|---|
+| `PORT` | `8107` | 监听端口 |
+| `HOST` | `127.0.0.1` | 监听地址；反代场景保持本机即可 |
+| `ACCESS_KEY` | 随机生成并打印 | 管理密钥（服务端校验，勿硬编码） |
+| `DATA_FILE` | `<项目根>/data/db.json` | JSON 数据文件路径 |
+| `BASE_PATH` | 空 | 部署子路径，如 `/lottery`。反代已剥前缀时可不设；设了则带不带前缀都能访问 |
+| `SESSION_DAYS` | `7` | 登录会话有效天数 |
 
-- **R-1（清空奖项语义）**：点「清空奖项」后刷新不再冒回默认三项——启动时只看奖项是否存过（`Array.isArray`），`null`（从没设过）才用默认，`[]` 就是真空。首次打开仍是默认三项。
-- **DEF-1（三套序号）**：纸面、CSV、「抽取记录」三处的「序号」统一为记录自带的留痕序号 `seq`，同一个人在三处读同一个号；奖项分组的视觉保留但不重新编号，删掉某个奖项后仍对得上。排序统一以抽取时间为主序（`seq` 并列时按 `seq`、姓名兜底）。
-- 纸面页脚加注「序号为系统留痕序号……多设备同时抽取时可能并列，排序以抽取时间为准」（KNOWN-1：`seq` 并发重号的根因在服务端，本版接受）。CSV 表头保持不变。
-- 资源版本号 `20261214n`（`index.html` 6 处、`sw.js` 的 `CACHE`/`V`、本文件同步）。
+## 部署（服务器，子路径反代）
 
-### 2026-12-14
+目标形态：`https://studio.jevious.top/lottery/` 反代到本机 8107。
+前端 hash 路由、API 相对路径、静态资源相对 base（Vite `base: './'`），子路径部署无需改构建配置。
 
-- 名单支持「姓名,单位」，结果展示单位；新增排除名单。
-- 新增多轮次：按奖项逐个抽 / 一次性抽完。
-- 每次抽取记录随机种子与时间戳，页面内可展开核对；CSV 增加单位与种子列。
-- 滚动动画改用 `requestAnimationFrame`，可中途停下。
-- 新增数据层 `assets/store-lottery.js`（local / remote 双实现，失败自动回退），中奖记录统一从 `store.list('winners')` 渲染。
-- 新增 localStorage 持久化、使用说明折叠区、打印用中奖名单表。
-- 新增 `manifest.json`、`sw.js` 离线缓存，资源版本号统一为 `20261214a`。
-- 视觉统一到暖白 / 墨 / 陶土橙编辑风。
+1. 代码放 `/opt/studio-lottery`，构建：
 
-### 2026-12-09
+```bash
+cd /opt/studio-lottery && npm install && npm run build
+sudo mkdir -p /var/lib/studio-lottery
+```
 
-- 初始版本：名单去重、多奖项滚动抽取、CSV 导出。
+2. 密钥与环境放 `/etc/studio-lottery.env`（权限 600，不要进仓库）：
+
+```ini
+PORT=8107
+HOST=127.0.0.1
+ACCESS_KEY=<部署时注入的密钥>
+DATA_FILE=/var/lib/studio-lottery/db.json
+```
+
+3. systemd 服务 `studio-lottery`：
+
+```ini
+# /etc/systemd/system/studio-lottery.service
+[Unit]
+Description=Studio Lottery
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/studio-lottery
+ExecStart=/usr/bin/node server/index.js
+EnvironmentFile=/etc/studio-lottery.env
+Restart=on-failure
+User=www-data
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```bash
+sudo chown -R www-data:www-data /var/lib/studio-lottery
+sudo systemctl daemon-reload && sudo systemctl enable --now studio-lottery
+curl http://127.0.0.1:8107/api/health
+```
+
+4. Nginx 反代（注意 `^~` 防静态正则抢匹配、`proxy_pass` 结尾斜杠剥前缀）：
+
+```nginx
+location ^~ /lottery/ {
+    proxy_pass http://127.0.0.1:8107/;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
+
+5. 更新版本：备份数据文件 → 拉新代码到 `/opt/studio-lottery` → `npm install && npm run build`
+   → `systemctl restart studio-lottery`。数据在 `/var/lib/studio-lottery/db.json`，更新代码不影响数据。
+
+官网只需放一个入口链接指向 `https://studio.jevious.top/lottery/`。
+
+## 数据、备份与恢复
+
+- 数据文件：`DATA_FILE`（部署为 `/var/lib/studio-lottery/db.json`），含全部活动、名单、奖品、中奖与刮卡记录。
+- 每次写入「写临时文件 + fsync + 原子 rename」；备份轮转（最多每 10 秒一次）`db.json.bak.1` … `.bak.5`。
+- 启动时主文件损坏会改名保留为 `db.json.corrupt-<时间>` 并从最新可用备份恢复。
+- 手动备份：`cp /var/lib/studio-lottery/db.json /var/backups/lottery-db-$(date +%F-%H%M).json`（运行中可拷）。
+- 恢复：停服务 → 备份覆盖数据文件 → 启服务。
+- 登录会话只存内存，重启后管理员需重新输入密钥（抽奖数据不受影响）。
+
+## API 一览
+
+公开（活动 token，免登录）：
+
+- `GET  /api/health`
+- `GET  /api/public/events/:token` —— 大屏数据（奖品/名单姓名/中奖名单，不含手机号）
+- `POST /api/public/events/:token/draw/roll` `{prizeId, count}` —— 摇号
+- `POST /api/public/events/:token/draw/wheel` `{name}` —— 转盘
+- `POST /api/public/events/:token/scratch/start` `{name, phone}` —— 刮卡开卡（结果封存）
+- `POST /api/public/events/:token/scratch/:ticketId/reveal` —— 揭晓（幂等）
+- `POST /api/public/events/:token/scratch/flip` —— 大屏翻卡
+
+管理（`Authorization: Bearer <会话令牌>`）：
+
+- `POST /api/admin/login` `{key}` / `POST /api/admin/logout` / `GET /api/admin/me`
+- `GET|POST /api/admin/events`，`GET|PUT|DELETE /api/admin/events/:id`
+- `POST /api/admin/events/:id/regenerate-token`
+- `GET|DELETE .../participants`，`POST .../participants/import` `{text}`，`DELETE .../participants/:pid`
+- `GET|POST .../prizes`，`PUT|DELETE .../prizes/:pid`
+- `POST .../draw/roll` / `POST .../draw/wheel` / `POST .../scratch/flip`
+- `GET|DELETE .../winners`（DELETE=清空重抽），`DELETE .../winners/:wid`，`GET .../export.csv`
+
+## 目录结构
+
+```
+studio-lottery-vue/
+├── index.html
+├── package.json
+├── vite.config.js            # base './'，开发代理 /api → 8107
+├── server/index.js           # Node 零依赖后端（API + 静态托管，服务端判定抽奖）
+├── scripts/smoke-test.mjs    # 本地自测（npm run test:smoke）
+├── data/db.json              # 运行时数据（不进 git）
+└── src/
+    ├── main.js / App.vue     # hash 路由（管理端 + 大屏 + 刮卡）
+    ├── api.js                # 相对路径接口封装、会话令牌
+    ├── layout/               # 亮蓝顶栏 + 白色左菜单
+    ├── components/           # WheelCanvas（转盘）、QrCard、EventFormDialog
+    ├── styles/               # admin-theme.css（与会议物料同款）、app.css
+    └── views/                # Login / Events / Overview / Participants / Prizes /
+                              # Draw（摇号·转盘·翻卡）/ Winners / Screen（大屏）/ Scratch（手机刮卡）
+```
+
+## 安全说明
+
+- 密钥只在服务端环境变量里，前端包不含密钥；登录限流 + 常量时间比较。
+- 活动 token 为 144 bit 随机串，不可猜；大屏/刮卡链接含 token，请勿外传，泄露时更换链接。
+  持 token 者可在大屏页触发抽奖，属现场操作设计；不要把大屏链接发到公开渠道。
+- 抽奖与刮卡结果全部服务端判定，刮卡结果开卡时封存、揭晓才下发，前端改代码无法改结果。
+- 后端默认只监听 `127.0.0.1`，对外只走 HTTPS 反代；不要把 8107 直接暴露公网。
+- 名单与中奖记录含姓名/单位/手机号，数据文件与导出 CSV 请按个人信息妥善保管，备份文件同理。
