@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "现场抽奖独立项目：摇号滚动 + 幸运大转盘 + 刮刮卡三合一，Vue 3 + Element Plus 管理端 + 大屏/手机刮卡页 + Node 零依赖后端",
+  "description": "现场抽奖独立项目：刮刮乐 + 幸运大转盘 + 红包雨 + 摇号滚动四合一，Vue 3 + Element Plus 管理端 + 大屏/手机参与页 + Node 零依赖后端",
   "scripts": {
     "build": "vite build",
     "dev": "vite",

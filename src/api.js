@@ -32,6 +32,31 @@ export function screenUrl(token) {
 export function scratchUrl(token) {
   return `${appBaseUrl()}#/scratch/${token}`
 }
+export function joinUrl(token) {
+  return `${appBaseUrl()}#/join/${token}`
+}
+/** 红包雨手机抢包页（与刮卡/加入同级，token 免登录） */
+export function hongbaoUrl(token) {
+  return `${appBaseUrl()}#/hongbao/${token}`
+}
+
+/* 设备标识：收集信息关时免填参与，localStorage 存随机设备ID，
+   服务端只存哈希防重复/限次，记录显示「匿名·设备编号」。 */
+const DEVICE_KEY = 'studio-lottery-device-id'
+export function getDeviceId() {
+  try {
+    let id = localStorage.getItem(DEVICE_KEY) || ''
+    if (!/^[A-Za-z0-9_-]{8,128}$/.test(id)) {
+      id = window.crypto?.randomUUID
+        ? window.crypto.randomUUID()
+        : `dev-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 14)}`
+      localStorage.setItem(DEVICE_KEY, id)
+    }
+    return id
+  } catch {
+    return ''
+  }
+}
 
 export class ApiError extends Error {
   constructor(status, data) {
@@ -104,12 +129,20 @@ export const api = {
     request(`${ev(id)}/winners/${encodeURIComponent(wid)}`, { method: 'DELETE' }),
   clearWinners: (id) => request(`${ev(id)}/winners`, { method: 'DELETE' }),
 
+  /* 红包雨控制台（管理端） */
+  hongbaoAdmin: (id) => request(`${ev(id)}/hongbao`),
+  hongbaoStart: (id) => request(`${ev(id)}/hongbao/start`, { method: 'POST', body: {} }),
+  hongbaoEnd: (id) => request(`${ev(id)}/hongbao/end`, { method: 'POST', body: {} }),
+  hongbaoReset: (id) => request(`${ev(id)}/hongbao/reset`, { method: 'POST', body: {} }),
+
   drawRoll: (id, payload) => request(`${ev(id)}/draw/roll`, { method: 'POST', body: payload }),
   drawWheel: (id, payload) => request(`${ev(id)}/draw/wheel`, { method: 'POST', body: payload }),
   scratchFlip: (id) => request(`${ev(id)}/scratch/flip`, { method: 'POST', body: {} }),
 
-  /* 公开（大屏 / 手机刮卡，token 免登录） */
+  /* 公开（大屏 / 手机刮卡 / 扫码加入，token 免登录） */
   publicEvent: (token) => request(pub(token), { auth: false }),
+  publicJoin: (token, payload) =>
+    request(`${pub(token)}/join`, { method: 'POST', body: payload, auth: false }),
   publicRoll: (token, payload) =>
     request(`${pub(token)}/draw/roll`, { method: 'POST', body: payload, auth: false }),
   publicWheel: (token, payload) =>
@@ -118,6 +151,12 @@ export const api = {
     request(`${pub(token)}/scratch/flip`, { method: 'POST', body: {}, auth: false }),
   scratchStart: (token, payload) =>
     request(`${pub(token)}/scratch/start`, { method: 'POST', body: payload, auth: false }),
+  /* 红包雨公开（大屏状态 / 手机战绩 / 抢红包，服务端判定） */
+  publicHongbaoState: (token) => request(`${pub(token)}/hongbao/state`, { auth: false }),
+  publicHongbaoMe: (token, payload) =>
+    request(`${pub(token)}/hongbao/me`, { method: 'POST', body: payload, auth: false }),
+  publicHongbaoGrab: (token, payload) =>
+    request(`${pub(token)}/hongbao/grab`, { method: 'POST', body: payload, auth: false }),
   scratchReveal: (token, ticketId) =>
     request(`${pub(token)}/scratch/${encodeURIComponent(ticketId)}/reveal`, {
       method: 'POST', body: {}, auth: false,
@@ -145,7 +184,15 @@ export const api = {
   },
 }
 
-export const MODE_LABEL = { roll: '摇号滚动', wheel: '幸运大转盘', scratch: '刮刮卡' }
+export const MODE_LABEL = { roll: '滚动抽奖', wheel: '大转盘', scratch: '刮刮乐', hongbao: '红包雨' }
+/** 活动类型（左菜单/快捷创建顺序：刮刮乐、大转盘、红包雨、滚动抽奖） */
+export const TYPE_LABEL = { scratch: '刮刮乐', wheel: '大转盘', hongbao: '红包雨', roll: '滚动抽奖' }
+export const EVENT_TYPES = ['scratch', 'wheel', 'hongbao', 'roll']
+export const HONGBAO_STATE_LABEL = { waiting: '待开始', running: '进行中', ended: '已结束' }
+export function fmtMoney(v, unit = '元') {
+  const n = Number(v || 0)
+  return unit === '积分' ? `${Math.round(n)} 积分` : `¥${n.toFixed(2)}`
+}
 
 export function fmtDateTime(iso) {
   if (!iso) return '—'

@@ -182,3 +182,36 @@
 :is(.admin-shell, .menu-drawer) .side-menu .el-sub-menu.is-active > .el-sub-menu__title .el-icon {
   color: var(--admin-blue);
 }
+
+/* ---------- 列表/卡片页通用对齐（等高、操作一行、空状态） ---------- */
+/* 工具栏：标题性文字与新建等按钮同一行垂直居中，按钮不换行不被压缩 */
+.admin-shell .toolbar { min-height: 32px; }
+.admin-shell .toolbar .el-button { flex: none; white-space: nowrap; }
+/* 表格操作列：按钮一行排开不换行，间距统一 8px（覆盖 EP 默认 12px 左边距） */
+.admin-shell .el-table td .cell:has(> .el-button) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+.admin-shell .el-table td.is-right .cell:has(> .el-button) { justify-content: flex-end; }
+.admin-shell .el-table td.is-center .cell:has(> .el-button) { justify-content: center; }
+.admin-shell .el-table td .cell:has(> .el-button) .el-button {
+  flex: none;
+  margin-left: 0;
+}
+/* 空状态：留足呼吸感，不再是贴着表头的干巴巴一行字 */
+.admin-shell .el-empty { padding: 36px 0; }
+.admin-shell .el-empty__description p { color: var(--admin-muted); font-size: 13.5px; }
+.admin-shell .el-table__empty-block { min-height: 150px; }
+.admin-shell .el-table__empty-text { color: var(--admin-muted); font-size: 13.5px; }
+/* 裸露在内容区的空状态套一张与卡片同款的底，不再悬空 */
+.admin-shell .empty-panel {
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(190, 215, 248, 0.55);
+  border-radius: 18px;
+  box-shadow: var(--admin-shadow);
+}
+/* 卡片头：标题与右侧按钮同行居中，按钮不换行 */
+.admin-shell .el-card__header .el-button { flex: none; white-space: nowrap; }

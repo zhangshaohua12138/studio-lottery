@@ -1,33 +1,51 @@
 # 现场抽奖（studio-lottery-vue）
 
-抽奖摇号 + 幸运大转盘 + 刮刮卡**三合一**独立管理端：Vue 3 + Element Plus 管理端 +
-大屏页 + 手机刮卡页 + Node 原生 http 零依赖后端。同一场活动三种玩法可选，
+按类型办抽奖的独立管理端：**刮刮乐 / 大转盘 / 红包雨 / 滚动抽奖（摇号）**四种类型同属本系统，
+左菜单按类型入口、活动列表快捷创建卡点选即建，类型决定玩法页。
+Vue 3 + Element Plus 管理端 + 大屏页 + 手机刮卡/加入/抢包页 + Node 原生 http 零依赖后端，
 **全部随机判定在服务端**（crypto 随机），前端只做动画展示。
 视觉与「会议物料 / 扫码签到 / 值班排班」一致（网关控制台风登录页只输密钥、
 亮蓝顶栏 + 白色左菜单选中蓝药丸 + 浅蓝渐变粉彩卡片），密钥由服务端校验，前端包不含密钥。
 
 ## 功能
 
-- **管理端**：密钥登录（服务端签发会话令牌，默认保留 7 天）；抽奖活动新建 / 编辑 / 开启关闭 / 删除；
-  活动设置：允许重复中奖开关、刮卡每人限次、刮卡中奖率。
+- **管理端**：密钥登录（服务端签发会话令牌，默认保留 7 天）；左菜单「抽奖活动（全部）+
+  刮刮乐 / 大转盘 / 红包雨 / 滚动抽奖」按类型筛选，活动内子菜单概览 / 名单 / 奖品（红包雨为红包设置）/
+  开始（红包雨为控制台）/ 记录；快捷创建四卡点选即建，新建/编辑/开启关闭/删除。
+  首次启动预置一场可删示例红包雨活动（删后不复活）。
+- **是否收集信息**（每场活动可开关，默认开）：开=手机参与填姓名+手机号，按手机号查重/限次；
+  关=手机免填直接参与，用设备标识（localStorage 设备ID，服务端只存哈希）防重复/限次，
+  名单与记录显示「匿名·设备编号」，大屏与记录兼容两种模式。
+- **存量兼容**：旧活动无类型字段，按已有中奖/刮卡痕迹归类显示并保留三种玩法，
+  默认收集信息=开，不丢数据；编辑时改类型并保存才收敛为单玩法。
 - **参与名单**：粘贴导入（姓名 / 单位 / 手机号，单位与手机号可空，支持 Excel 三列粘贴），
   自动去重（有手机号按手机号、无手机号按姓名+单位），错误行报告，搜索 / 移除 / 清空，
-  名单标注「已中奖 / 奖池中」。
-- **奖品设置**：名称、等级、数量、转盘权重（默认等于数量，数量越多概率越大）；
-  可加「谢谢参与」作为转盘落空扇区（不计中奖、不扣数量）。
-- **三种玩法**（同一活动，管理端「开始抽奖」页签切换，大屏页同样可操作）：
-  1. **摇号 / 滚动抽奖**：大屏滚动名单，点「停」由服务端抽出中奖者；
+  名单标注来源（导入 / 扫码加入 / 匿名设备）与「已中奖 / 奖池中」；
+  滚动/转盘活动另有**手机扫码加入**（`#/join/:token`）入池，收集开关决定填信息或免填匿名。
+- **奖品设置**：名称、等级、数量；转盘权重（默认等于数量）与「谢谢参与」落空扇区仅大转盘显示。
+- **四种类型玩法**（类型决定管理端「开始」页与大屏玩法页，存量活动保留三页签）：
+  1. **滚动抽奖（摇号）**：大屏滚动名单（导入或扫码加入，匿名显示编号），点「停」服务端抽出；
      可设一次抽 N 人，中奖者默认自动移出奖池（活动设置可改为允许重复中奖）。
-  2. **幸运大转盘**：Canvas 转盘，扇区按奖品权重分配角度与概率；
-     为指定参与者转，服务端先判定结果，动画再转到对应扇区停下。
-  3. **刮刮卡**：手机扫码进入刮卡页，填姓名/手机号后 Canvas 刮涂层开奖；
+  2. **大转盘**：Canvas 转盘，扇区按奖品权重；现场为指定参与者代转（收集关可留空匿名转），
+     或参会者扫码加入后手机自助转（按手机号/设备限次）；服务端先判定，动画再转到对应扇区。
+  3. **刮刮乐**：手机扫码刮涂层开奖（收集开填姓名+手机号，关免填设备防重复）；
      结果**服务端开卡时预先判定并封存**（不下发前端），刮开过半揭晓，防作弊；
-     每人限刮次数按手机号（无则姓名）服务端计数；也可大屏 / 管理端点击翻卡。
-- **中奖记录**：列表、按奖项 / 玩法 / 关键词筛选、按奖项统计（共多少 / 已抽 / 剩余）、
-  导出 CSV、删除单条（释放名额）、**清空重抽**（记录 + 刮卡次数一并重置）。
+     每人限刮次数服务端计数；也可大屏 / 管理端点击翻卡。
+  4. **红包雨**：快捷创建填时长/红包总数/金额区间/每人上限/大奖个数+奖品名/收集开关；
+     概览给大屏+手机抢包二维码，名单看已加入与战绩，「红包设置」改参数，
+     「开始红包雨」控制台开始/结束/重置，中奖记录为排行榜+抢包明细（CSV 导出）。
+     大屏等待大二维码+已加入人数、进行中飘红包+倒计时+剩余+实时排行榜+最近抢到播报、结束最终排名；
+     手机加入（收集开姓名手机号查重，关免填设备防重复）后点落下的红包抢（金额飘字+大奖提示+震动），
+     显示累计金额/个数/排名。服务端预生成红包池同步出池判定：防超发、同包防重、每人上限、
+     200ms 限速，到时/抢完自动结束；**重置保留同一活动/二维码/名单**，只清记录恢复池，
+     换链接才作废旧码。原独立红包雨工具 `/hongbao/` 已并入，旧地址跳转本系统红包雨类型页。
+- **中奖记录**：列表、按奖项 / 玩法 / 关键词（含设备编号）筛选、按奖项统计（共多少 / 已抽 / 剩余）、
+  导出 CSV（含设备编号列）、删除单条（释放名额）、**清空重抽**（记录 + 限次一并重置）；
+  红包雨为排行榜+抢包明细，导出 CSV 含两部分，重置保留名单/二维码。
 - **大屏页**：免登录 token 链接（`#/screen/:token`，短链 `/screen/:token`），
-  深色喜庆大字：摇号滚动、转盘动画、翻卡、中奖名单墙，5 秒自动刷新统计。
-- **手机刮卡页**：免登录 token 链接（`#/scratch/:token`），二维码在活动概览下载 / 打印。
+  深色喜庆大字按类型玩法 + 中奖名单墙（匿名编号照常显示）；红包雨大屏为飘红包+实时排行榜（1 秒刷新）。
+- **手机页**：刮刮乐 `#/scratch/:token`、扫码加入 `#/join/:token`、红包雨抢包 `#/hongbao/:token`（均有短链），
+  二维码在活动概览按类型给出，可下载 / 打印。
   大屏与刮卡共用活动 token，泄露时在概览「更换链接」使旧码失效。
 - **后端**：Node 原生 http，零第三方依赖；JSON 文件持久化（原子写 + 备份轮转 + 损坏恢复）；
   管理 API 鉴权、输入校验、限流（登录 10 次/5 分钟/IP、抽奖 120 次/分钟/IP、刮卡 60 次/分钟/IP）；
@@ -39,7 +57,7 @@
 npm install
 npm run build
 ACCESS_KEY=<管理员密钥> npm start        # 默认 http://127.0.0.1:8107/
-npm run test:smoke                      # 自测：登录/建活动/导入/三种玩法/记录/导出/大屏/静态资源
+npm run test:smoke                      # 自测：登录/四类型建活动/导入/四种玩法/红包雨并发防超发/记录/导出/大屏/静态资源
 ```
 
 开发模式（前端热更新，接口代理到 8107）：
@@ -140,12 +158,16 @@ location ^~ /lottery/ {
 公开（活动 token，免登录）：
 
 - `GET  /api/health`
-- `GET  /api/public/events/:token` —— 大屏数据（奖品/名单姓名/中奖名单，不含手机号）
-- `POST /api/public/events/:token/draw/roll` `{prizeId, count}` —— 摇号
-- `POST /api/public/events/:token/draw/wheel` `{name}` —— 转盘
-- `POST /api/public/events/:token/scratch/start` `{name, phone}` —— 刮卡开卡（结果封存）
+- `GET  /api/public/events/:token` —— 大屏数据（类型/收集开关/奖品/名单姓名/中奖名单，不含手机号）
+- `POST /api/public/events/:token/join` `{name, phone}` 或 `{deviceId}` —— 扫码加入名单（查重/设备防重，幂等）
+- `POST /api/public/events/:token/draw/roll` `{prizeId, count}` —— 滚动抽奖
+- `POST /api/public/events/:token/draw/wheel` `{name, phone}` / `{self, deviceId}` —— 转盘（自助转限次）
+- `POST /api/public/events/:token/scratch/start` `{name, phone}` 或 `{deviceId}` —— 刮卡开卡（结果封存）
 - `POST /api/public/events/:token/scratch/:ticketId/reveal` —— 揭晓（幂等）
 - `POST /api/public/events/:token/scratch/flip` —— 大屏翻卡
+- `GET  /api/public/events/:token/hongbao/state` —— 红包雨大屏/手机状态（排行榜不含手机号）
+- `POST /api/public/events/:token/hongbao/me` `{phone}` 或 `{deviceId}` —— 我的抢包战绩
+- `POST /api/public/events/:token/hongbao/grab` `{packetUid, phone|deviceId}` —— 抢红包（服务端判定）
 
 管理（`Authorization: Bearer <会话令牌>`）：
 
@@ -155,6 +177,7 @@ location ^~ /lottery/ {
 - `GET|DELETE .../participants`，`POST .../participants/import` `{text}`，`DELETE .../participants/:pid`
 - `GET|POST .../prizes`，`PUT|DELETE .../prizes/:pid`
 - `POST .../draw/roll` / `POST .../draw/wheel` / `POST .../scratch/flip`
+- `GET .../hongbao` —— 红包雨控制台状态/排行榜/明细；`POST .../hongbao/start|end|reset`
 - `GET|DELETE .../winners`（DELETE=清空重抽），`DELETE .../winners/:wid`，`GET .../export.csv`
 
 ## 目录结构
@@ -171,10 +194,11 @@ studio-lottery-vue/
     ├── main.js / App.vue     # hash 路由（管理端 + 大屏 + 刮卡）
     ├── api.js                # 相对路径接口封装、会话令牌
     ├── layout/               # 亮蓝顶栏 + 白色左菜单
-    ├── components/           # WheelCanvas（转盘）、QrCard、EventFormDialog
+    ├── components/           # WheelCanvas（转盘）、PacketRain（红包雨 canvas）、HongbaoBoard（红包雨大屏）、QrCard、EventFormDialog
     ├── styles/               # admin-theme.css（与会议物料同款）、app.css
-    └── views/                # Login / Events / Overview / Participants / Prizes /
-                              # Draw（摇号·转盘·翻卡）/ Winners / Screen（大屏）/ Scratch（手机刮卡）
+    └── views/                # Login / Events / Overview / Participants / Prizes（红包设置）/
+                              # Draw（摇号·转盘·翻卡·红包雨控制台）/ Winners / Screen（大屏）/
+                              # Scratch（手机刮卡）/ Join（扫码加入）/ HongbaoPlayer（手机抢包）
 ```
 
 ## 安全说明

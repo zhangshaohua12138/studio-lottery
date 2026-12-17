@@ -1,11 +1,17 @@
 <script setup>
-import { Calendar, DataBoard, Present, List, MagicStick, UserFilled } from '@element-plus/icons-vue'
+import {
+  Calendar, DataBoard, List, MagicStick, Present, Refresh, Tickets, UserFilled,
+} from '@element-plus/icons-vue'
 
+/* 左菜单按类型：抽奖活动（全部）+ 刮刮乐 / 大转盘 / 红包雨 / 滚动抽奖四个类型入口，
+   四类型同属现场抽奖系统。点开活动后下方出现活动内子菜单：
+   概览 / 名单 / 奖品（红包雨为红包设置）/ 开始（红包雨为控制台）/ 记录。 */
 defineProps({
   active: { type: String, required: true },
   collapsed: { type: Boolean, default: false },
   eventId: { type: String, default: '' },
   eventName: { type: String, default: '' },
+  eventType: { type: String, default: '' },
 })
 const emit = defineEmits(['select'])
 </script>
@@ -21,13 +27,30 @@ const emit = defineEmits(['select'])
     >
       <el-menu-item index="events">
         <el-icon><Calendar /></el-icon>
-        <template #title>抽奖活动</template>
+        <template #title>抽奖活动（全部）</template>
       </el-menu-item>
+      <el-menu-item index="type:scratch">
+        <el-icon><Tickets /></el-icon>
+        <template #title>刮刮乐</template>
+      </el-menu-item>
+      <el-menu-item index="type:wheel">
+        <el-icon><Refresh /></el-icon>
+        <template #title>大转盘</template>
+      </el-menu-item>
+      <el-menu-item index="type:hongbao">
+        <el-icon><Present /></el-icon>
+        <template #title>红包雨</template>
+      </el-menu-item>
+      <el-menu-item index="type:roll">
+        <el-icon><MagicStick /></el-icon>
+        <template #title>滚动抽奖（摇号）</template>
+      </el-menu-item>
+
       <template v-if="eventId">
         <div v-if="!collapsed" class="menu-group-label">{{ eventName || '当前活动' }}</div>
         <el-menu-item index="overview">
           <el-icon><DataBoard /></el-icon>
-          <template #title>活动概览 · 大屏/刮卡链接</template>
+          <template #title>活动概览 · 大屏/手机链接</template>
         </el-menu-item>
         <el-menu-item index="participants">
           <el-icon><UserFilled /></el-icon>
@@ -35,11 +58,11 @@ const emit = defineEmits(['select'])
         </el-menu-item>
         <el-menu-item index="prizes">
           <el-icon><Present /></el-icon>
-          <template #title>奖品设置</template>
+          <template #title>{{ eventType === 'hongbao' ? '红包设置' : '奖品设置' }}</template>
         </el-menu-item>
         <el-menu-item index="draw">
           <el-icon><MagicStick /></el-icon>
-          <template #title>开始抽奖</template>
+          <template #title>{{ eventType === 'hongbao' ? '开始红包雨' : '开始抽奖' }}</template>
         </el-menu-item>
         <el-menu-item index="winners">
           <el-icon><List /></el-icon>
@@ -48,7 +71,9 @@ const emit = defineEmits(['select'])
       </template>
     </el-menu>
     <p v-if="!collapsed" class="menu-hint">
-      {{ eventId ? '摇号、转盘、刮刮卡在「开始抽奖」里切换；大屏页免登录单独打开。' : '点开一场活动后，这里会出现名单、奖品与抽奖。' }}
+      {{ eventId
+        ? '玩法由活动类型决定；大屏与手机参与链接在「活动概览」里。'
+        : '点类型看该类活动并可快捷新建，四种玩法同属现场抽奖。' }}
     </p>
   </div>
 </template>

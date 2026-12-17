@@ -109,7 +109,9 @@ function printBig() {
 .qr-card { text-align: center; }
 .qr-frame {
   width: 264px;
-  height: 264px;
+  max-width: 100%;
+  aspect-ratio: 1;
+  height: auto;
   margin: 0 auto;
   padding: 12px;
   background: #fff;
@@ -120,5 +122,8 @@ function printBig() {
 .qr-frame img { width: 100%; height: 100%; display: block; }
 .qr-tip { margin: 14px 0 12px; font-size: 13px; color: #7d90a6; }
 .qr-link { display: flex; gap: 8px; max-width: 520px; margin: 0 auto; }
-.qr-actions { margin-top: 14px; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.qr-link .el-button { flex: none; white-space: nowrap; }
+.qr-actions { margin-top: 14px; display: flex; gap: 10px; justify-content: center; flex-wrap: nowrap; }
+.qr-actions .el-button { flex: none; white-space: nowrap; }
+@media (max-width: 480px) { .qr-actions { flex-wrap: wrap; } }
 </style>

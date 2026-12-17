@@ -1,10 +1,12 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { api } from '../api.js'
+import { TYPE_LABEL, api } from '../api.js'
 import WheelCanvas from '../components/WheelCanvas.vue'
+import HongbaoBoard from '../components/HongbaoBoard.vue'
 
-/* 大屏页（免登录 token 链接）：深色喜庆大字。
-   摇号滚动 / 转盘动画 / 翻卡 / 中奖名单展示，结果全部服务端判定。 */
+/* 大屏页（免登录 token 链接）：深色喜庆大字，玩法由活动类型决定
+   （存量活动保留三种玩法页签；红包雨走 HongbaoBoard 飘红包大屏）；
+   中奖名单含匿名编号，结果全部服务端判定。 */
 const props = defineProps({ token: { type: String, required: true } })
 
 const event = ref(null)
@@ -16,12 +18,19 @@ const realPrizes = computed(() => (event.value?.prizes || []).filter((p) => p.ki
 const wheelSectors = computed(() =>
   (event.value?.prizes || []).filter((p) => p.kind === 'thanks' || (p.remaining ?? 0) > 0))
 const closed = computed(() => event.value && event.value.status !== 'open')
+const visibleModes = computed(() =>
+  event.value?.legacy ? ['roll', 'wheel', 'scratch'] : [event.value?.type || 'roll'])
+let modeInitialized = false
 
 async function load() {
   try {
     const data = await api.publicEvent(props.token)
     event.value = data.event
     error.value = ''
+    if (!modeInitialized) {
+      mode.value = data.event.type || 'roll'
+      modeInitialized = true
+    }
     if (!rollPrizeId.value) {
       const first = realPrizes.value.find((p) => p.remaining > 0)
       if (first) rollPrizeId.value = first.id
@@ -85,7 +94,10 @@ const wheelResult = ref(null)
 const wheelMsg = ref('')
 
 async function spinWheel() {
-  if (!wheelName.value.trim()) { wheelMsg.value = '请先输入参与者姓名'; return }
+  if (event.value?.collectInfo && !wheelName.value.trim()) {
+    wheelMsg.value = '本场收集信息，请先输入参与者姓名'
+    return
+  }
   wheelMsg.value = ''
   wheelResult.value = null
   wheelSpinning.value = true
@@ -125,21 +137,22 @@ function resetFlip() {
 </script>
 
 <template>
-  <div class="screen">
+  <HongbaoBoard v-if="event?.type === 'hongbao'" :token="token" />
+  <div v-else class="screen">
     <div class="lanterns" aria-hidden="true"><span v-for="i in 7" :key="i" class="lantern">福</span></div>
     <div v-if="error" class="screen-error">{{ error }}</div>
     <template v-else-if="event">
       <header class="screen-head">
-        <div class="kicker">现 场 抽 奖</div>
+        <div class="kicker">{{ TYPE_LABEL[event.type] || '现 场 抽 奖' }}</div>
         <h1>{{ event.name }}</h1>
         <p v-if="event.description" class="desc">{{ event.description }}</p>
         <p v-if="closed" class="closed-tip">本场抽奖尚未开启或已经结束</p>
       </header>
 
       <nav class="mode-tabs">
-        <button :class="{ active: mode === 'roll' }" @click="mode = 'roll'">摇号滚动</button>
-        <button :class="{ active: mode === 'wheel' }" @click="mode = 'wheel'">幸运大转盘</button>
-        <button :class="{ active: mode === 'scratch' }" @click="mode = 'scratch'">刮刮卡翻卡</button>
+        <button v-if="visibleModes.includes('roll')" :class="{ active: mode === 'roll' }" @click="mode = 'roll'">滚动抽奖</button>
+        <button v-if="visibleModes.includes('wheel')" :class="{ active: mode === 'wheel' }" @click="mode = 'wheel'">大转盘</button>
+        <button v-if="visibleModes.includes('scratch')" :class="{ active: mode === 'scratch' }" @click="mode = 'scratch'">刮刮乐翻卡</button>
         <button :class="{ active: mode === 'winners' }" @click="mode = 'winners'">
           中奖名单（{{ event.winners.length }}）
         </button>
@@ -174,7 +187,10 @@ function resetFlip() {
       <!-- 转盘 -->
       <section v-else-if="mode === 'wheel'" class="stage">
         <div class="controls">
-          <input v-model="wheelName" class="name-input" placeholder="参与者姓名" :disabled="wheelSpinning" />
+          <input
+            v-model="wheelName" class="name-input" :disabled="wheelSpinning"
+            :placeholder="event.collectInfo ? '参与者姓名' : '免填：留空以匿名编号转'"
+          />
         </div>
         <WheelCanvas ref="wheelRef" :prizes="wheelSectors" :size="520" dark />
         <div v-if="wheelResult" class="wheel-result">
@@ -197,7 +213,7 @@ function resetFlip() {
             class="flip-card" :class="{ flipped: card.flipped, win: card.result?.win }"
             :disabled="closed" @click="flipCard(card)"
           >
-            <span v-if="!card.flipped">刮刮卡</span>
+            <span v-if="!card.flipped">刮刮乐</span>
             <span v-else-if="card.result?.win">🎉<br /><b>{{ card.result.level }} {{ card.result.prizeName }}</b></span>
             <span v-else>谢谢参与</span>
           </button>
