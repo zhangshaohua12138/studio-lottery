@@ -1,6 +1,18 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { api } from '../api.js'
+import Cannon3D from './Cannon3D.vue'
+
+function detectWebGL() {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return false
+  try {
+    if (new URLSearchParams(window.location.search).get('webgl') === '0') return false
+    const c = document.createElement('canvas')
+    return Boolean(c.getContext('webgl2') || c.getContext('webgl') || c.getContext('experimental-webgl'))
+  } catch (e) {
+    return false
+  }
+}
 
 /* 礼花炮大屏玩法：服务端先定人中奖并落记录，再播开炮动画定格到大卡；
    动画期间冻结名单与滚轮集合。临时加奖 / 退回奖池 / 缺席弃权全部走服务端。 */
@@ -51,6 +63,13 @@ const wallParticipants = computed(() => participants.value.map((p, i) => ({
 const selectedPrize = computed(() => prizes.value.find((p) => p.id === selectedPrizeId.value) || null)
 const animating = computed(() => phase.value !== 'idle')
 const pinkMode = computed(() => Boolean(resultCard.value) || phase.value === 'burst' || phase.value === 'reveal')
+const use3d = ref(detectWebGL())
+const pendingWinner = ref('')
+const drumNames = computed(() => {
+  const hold = (animating.value || Boolean(resultCard.value)) && frozen.value.length
+  const arr = hold ? frozen.value : poolParticipants.value
+  return arr.map((p) => p.name)
+})
 const CAPSULE_TONES = ['pink', 'yellow', 'teal', 'orange']
 const capsuleTone = (idx) => CAPSULE_TONES[idx % CAPSULE_TONES.length]
 
@@ -258,6 +277,7 @@ async function fire() {
   popName.value = ''
   // 动画期间冻结名单与滚轮集合
   frozen.value = poolParticipants.value.map((p) => ({ id: p.id, name: p.name }))
+  pendingWinner.value = ''
   makeFlying()
   phase.value = 'suck'
   playWhoosh()
@@ -271,6 +291,7 @@ async function fire() {
   }
   applyPrizes(data.prizes)
   const w = data.winner
+  pendingWinner.value = w.name
   after(700, () => { phase.value = 'roll'; startRoller() })
   after(700 + 1800, () => {
     stopRoller()
@@ -439,6 +460,16 @@ function dismissCard() {
           </div>
 
           <div class="machine" :class="{ spinning: phase === 'roll', shooting: phase === 'burst', fired: phase === 'reveal' }">
+            <Cannon3D
+              v-if="use3d"
+              :phase="phase"
+              :names="drumNames"
+              :prize-name="selectedPrize?.name || '幸运奖'"
+              :target-name="pendingWinner"
+              :locked="Boolean(resultCard) || phase === 'burst' || phase === 'reveal'"
+              @fallback="use3d = false"
+            />
+            <template v-else>
             <svg class="cannon-svg" viewBox="0 0 1200 860" aria-hidden="true">
               <defs>
                 <linearGradient id="mtMetal" x1="0" y1="0" x2="0" y2="1">
@@ -705,6 +736,7 @@ function dismissCard() {
                 <div class="film-row bottom"><span class="film-capsule c-orange">{{ filmRows[2] }}</span></div>
               </div>
             </div>
+            </template>
           </div>
         </div>
 
