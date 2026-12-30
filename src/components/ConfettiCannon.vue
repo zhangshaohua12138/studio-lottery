@@ -525,7 +525,6 @@ function dismissCard() {
               :data-pid="p.id"
               :class="[p.state, { hot: (p.id === hotId && phase === 'roll' && !hidePool) || p.id === justWonId, landed: p.id === justWonId }]"
             >
-              <i class="wall-num">{{ (p.idx % 100) + 1 }}</i>
               <span
                 class="name-chip"
                 :class="[`c-${capsuleTone(p.idx)}`, { drained: hidePool && p.state === 'pool' && p.id !== justWonId }]"
@@ -1068,11 +1067,6 @@ function dismissCard() {
   background: rgba(255, 255, 255, 0.55); border: 2px solid rgba(255, 255, 255, 0.85);
   box-shadow: inset 0 2px 10px rgba(70, 150, 130, 0.06);
 }
-.wall-num {
-  position: absolute; left: 8px; bottom: -12px; font-style: normal; font-size: 58px; font-weight: 900;
-  color: rgba(90, 165, 152, 0.2); line-height: 1; pointer-events: none;
-}
-.pink-mode .wall-num { color: rgba(255, 255, 255, 0.55); }
 .name-chip {
   position: relative; display: inline-flex; align-items: center; gap: 5px; max-width: 92%; padding: 7px 15px;
   border-radius: 999px; font-size: 15.5px; font-weight: 900; color: #1c1f26; letter-spacing: 0.02em;
@@ -1355,7 +1349,6 @@ function dismissCard() {
   .tier-name { font-size: 14.5px; }
   .wall-cell { min-height: 60px; }
   .name-chip { font-size: 13px; padding: 6px 11px; }
-  .wall-num { font-size: 42px; }
   .fire-btn { padding: 11px 50px; font-size: 22px; }
   .fire-hint { font-size: 12px; text-align: center; padding: 0 8px; }
   .film-capsule { font-size: 9.5px; }
