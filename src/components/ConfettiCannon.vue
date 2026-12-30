@@ -550,7 +550,6 @@ function dismissCard() {
               v-for="f in flying" :key="f.id" class="fly-capsule" :class="`c-${f.tone}`"
               :style="{ '--delay': f.delay, '--sx': f.sx, '--sy': f.sy, '--ex': f.ex, '--ey': f.ey, '--tilt': f.tilt }"
             >{{ f.name }}</span>
-            <span class="suction-glow"></span>
           </div>
 
           <div class="machine" :class="{ spinning: phase === 'roll', shooting: phase === 'burst', fired: phase === 'reveal' }">
@@ -640,7 +639,6 @@ function dismissCard() {
                 <rect x="368" y="306" width="76" height="192" rx="24" fill="url(#mtMetalDeep)" stroke="#56616f" stroke-width="8" />
                 <circle cx="68" cy="344" r="8" fill="#d7dde5" stroke="#7a8592" stroke-width="3" />
                 <circle cx="68" cy="460" r="8" fill="#d7dde5" stroke="#7a8592" stroke-width="3" />
-                <ellipse class="muzzle-light" cx="150" cy="402" rx="104" ry="60" fill="url(#mtGlow)" />
               </g>
 
               <!-- 顶部散热栅提柄 / 瞄具 -->
@@ -892,9 +890,6 @@ function dismissCard() {
         </div>
         <div class="wc-label">恭 喜 中 奖</div>
         <div class="wc-name">{{ resultCard.name }}</div>
-        <div v-if="resultCard.org || resultCard.code" class="wc-sub">
-          {{ resultCard.org || '' }}<span v-if="resultCard.org && resultCard.code"> · </span>{{ resultCard.code || '' }}
-        </div>
         <div class="wc-prize">
           <span v-if="resultCard.level" class="wc-level">{{ resultCard.level }}</span>
           <span>{{ resultCard.prizeName }}</span>
@@ -1120,9 +1115,6 @@ function dismissCard() {
 .machine.spinning .leds circle { animation: ledBlink 0.5s steps(2) infinite; }
 .machine.firing .gear-big, .machine.firing .gear-small { animation-duration: 1.6s; }
 .gauge-needle { transform-box: fill-box; transform-origin: 50% 100%; }
-.muzzle-light { opacity: 0; transition: opacity 0.18s ease; }
-.machine.spinning .muzzle-light { opacity: 0.75; }
-.machine.shooting .muzzle-light, .machine.fired .muzzle-light { opacity: 1; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes spinBack { to { transform: rotate(-360deg); } }
 @keyframes needleWiggle { from { transform: rotate(-26deg); } to { transform: rotate(34deg); } }
@@ -1178,13 +1170,6 @@ function dismissCard() {
   70% { opacity: 1; }
   100% { transform: translate(var(--ex), var(--ey)) translate(-50%, -50%) rotate(var(--tilt)) scale(0.3); opacity: 0.05; }
 }
-.suction-glow {
-  position: absolute; left: 4%; top: 39%; width: 12%; height: 17%; border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.85), rgba(255, 150, 190, 0.45) 55%, transparent 75%);
-  animation: pulseGlow 0.45s ease-in-out infinite alternate;
-}
-@keyframes pulseGlow { from { transform: scale(0.85); opacity: 0.65; } to { transform: scale(1.2); opacity: 1; } }
-
 .fire-bar { display: flex; flex-direction: column; align-items: center; gap: 5px; margin-top: 2px; }
 .fire-btn {
   position: relative; overflow: hidden; border: 3px solid #ffffff; cursor: pointer; font-family: inherit;
@@ -1305,7 +1290,6 @@ function dismissCard() {
   -webkit-text-stroke: 15px #c2275b; paint-order: stroke fill;
   text-shadow: 0 12px 0 #a31b4b, 0 24px 40px rgba(130, 10, 60, 0.3);
 }
-.wc-sub { position: relative; margin-top: 14px; font-size: clamp(22px, 2.1vw, 32px); font-weight: 800; color: #b12358; }
 .wc-prize {
   position: relative; display: inline-flex; align-items: center; gap: 10px; margin-top: 20px; padding: 12px 32px;
   border-radius: 999px; background: rgba(255, 255, 255, 0.86); border: 3px solid #fff;
@@ -1382,7 +1366,6 @@ function dismissCard() {
   .wc-actions-top { right: 12px; top: 12px; left: 12px; justify-content: center; gap: 8px; }
   .wc-btn { padding: 8px 14px; font-size: 13px; }
   .wc-name { font-size: 54px; -webkit-text-stroke-width: 8px; text-shadow: 0 6px 0 #a31b4b, 0 12px 22px rgba(130, 10, 60, 0.3); }
-  .wc-sub { font-size: 16px; margin-top: 8px; }
   .wc-prize { font-size: 18px; padding: 8px 16px; }
   .wc-remain { font-size: 15px; }
   .wc-remain b { font-size: 18px; }

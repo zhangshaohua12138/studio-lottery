@@ -36,7 +36,6 @@ let spin = null
 let settleAt = -1
 let frameNo = 0
 let burstAt = -1
-let inhaleAt = -1
 let disposed = false
 
 const refs = {}
@@ -230,8 +229,8 @@ function buildScene() {
 
   scene = new THREE.Scene()
   camera = new THREE.PerspectiveCamera(26, 1200 / 860, 0.1, 80)
-  camera.position.set(-5.6, 1.9, 15.6)
-  camera.lookAt(0.05, -0.35, 0.2)
+  camera.position.set(-0.2, -0.25, 17.2)
+  camera.lookAt(-0.2, -0.25, 0)
 
   pmrem = new THREE.PMREMGenerator(renderer)
   envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
@@ -329,12 +328,6 @@ function buildScene() {
   const backDisc = new THREE.Mesh(new THREE.CircleGeometry(0.68, 40), mat(0x2b303a, 0.2, 0.6))
   backDisc.rotation.y = -Math.PI / 2
   add(backDisc, 0.72, 0, 0, muzzle)
-  const glowMat = new THREE.MeshBasicMaterial({ color: 0xffa8d0, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false })
-  const glowDisc = new THREE.Mesh(new THREE.CircleGeometry(0.62, 40), glowMat)
-  glowDisc.rotation.y = -Math.PI / 2
-  add(glowDisc, 0.62, 0, 0, muzzle)
-  refs.glowMat = glowMat
-  refs.glowDisc = glowDisc
 
   /* ---------- 主机身 + 下腹 ---------- */
   add(rbox(6.3, 4.3, 1.5, 0.42, M.metal, 5), 0.9, 0.4, 0)
@@ -589,40 +582,6 @@ function buildScene() {
   ground.receiveShadow = true
   scene.add(ground)
 
-  /* ---------- 炮口闪光 ---------- */
-  const flashTex = makeCanvasTexture(256, 256, (ctx, W, H) => {
-    ctx.clearRect(0, 0, W, H)
-    const g = ctx.createRadialGradient(W / 2, H / 2, 4, W / 2, H / 2, W / 2)
-    g.addColorStop(0, 'rgba(255,255,255,1)')
-    g.addColorStop(0.25, 'rgba(255,214,236,0.95)')
-    g.addColorStop(0.55, 'rgba(255,120,178,0.55)')
-    g.addColorStop(1, 'rgba(255,120,178,0)')
-    ctx.fillStyle = g
-    ctx.fillRect(0, 0, W, H)
-    ctx.strokeStyle = 'rgba(255,255,255,0.85)'
-    ctx.lineWidth = 10
-    ctx.lineCap = 'round'
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * Math.PI * 2
-      ctx.beginPath()
-      ctx.moveTo(W / 2 + Math.cos(a) * 42, H / 2 + Math.sin(a) * 42)
-      ctx.lineTo(W / 2 + Math.cos(a) * 118, H / 2 + Math.sin(a) * 118)
-      ctx.stroke()
-    }
-  })
-  const flashMat = new THREE.SpriteMaterial({ map: flashTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 })
-  const flash = new THREE.Sprite(flashMat)
-  flash.position.set(-5.15, 0.45, 0.35)
-  flash.scale.setScalar(0.01)
-  gun.add(flash)
-  refs.flash = flash
-  refs.flashMat = flashMat
-  refs.flashTex = flashTex
-  const muzzleLight = new THREE.PointLight(0xff9fc6, 0, 12, 2)
-  muzzleLight.position.set(-5.4, 0.45, 1.0)
-  gun.add(muzzleLight)
-  refs.muzzleLight = muzzleLight
-
   refs.prizePlane.material.map = prizeTex
   rebuildDrum(props.names)
 }
@@ -709,35 +668,12 @@ function frame(now) {
     else m.emissiveIntensity = 0.6 + 0.25 * Math.sin(t * 2.4 + i)
   })
 
-  // 炮口吸气 / 发光
-  const glowTarget = phase === 'suck' ? 0.9 : phase === 'roll' ? 0.6 : phase === 'burst' ? 1 : 0.34
-  refs.glowMat.opacity += (glowTarget - refs.glowMat.opacity) * Math.min(1, dt * 8)
-  let inhaleScale = 1
-  if (phase === 'suck') {
-    inhaleScale = 1 + 0.05 * Math.sin((now - inhaleAt) * 0.018)
-    inhaleScale += 0.03
-  }
-  refs.muzzle.scale.setScalar(inhaleScale + 0.02 * Math.sin(t * 2))
-
   // 后坐力
   let recoil = 0
   if (burstAt > 0) {
     const bt = (now - burstAt) / 1000
     recoil = Math.exp(-bt * 6.5) * Math.sin(Math.min(bt * 20, Math.PI))
     if (bt > 1.1) burstAt = -1
-  }
-
-  // 炮口闪光
-  if (burstAt > 0) {
-    const bt = (now - burstAt) / 1000
-    const fp = Math.min(1, bt / 0.42)
-    refs.flashMat.opacity = Math.max(0, 1 - fp) * 0.95
-    refs.flash.scale.setScalar(0.8 + fp * 4.2)
-    refs.muzzleLight.intensity = Math.max(0, 1 - fp) * 9
-  } else {
-    refs.flashMat.opacity = 0
-    refs.flash.scale.setScalar(0.01)
-    refs.muzzleLight.intensity = 0
   }
 
   // 固定正面：不左右摆、不改变朝向，只保留轻微上下浮动；后坐力整枪后移回弹不旋转
@@ -816,8 +752,6 @@ watch(() => props.phase, (p) => {
   if (!scene) return
   if (p === 'roll') {
     beginRoll()
-  } else if (p === 'suck') {
-    inhaleAt = performance.now()
   } else if (p === 'burst') {
     burstAt = performance.now()
     snapToWinner()
