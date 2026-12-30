@@ -17,7 +17,7 @@ const emit = defineEmits(['fallback'])
 
 const host = ref(null)
 const TONES = ['#ff6fa9', '#ffc233', '#2bcbb7', '#ff9430']
-const ROLL_MS = 1750
+const ROLL_MS = 3700
 
 let renderer = null
 let scene = null
@@ -33,6 +33,8 @@ let activeNames = []
 let gearAngle = 0
 let needleAngle = 0
 let spin = null
+let settleAt = -1
+let frameNo = 0
 let burstAt = -1
 let inhaleAt = -1
 let disposed = false
@@ -642,7 +644,7 @@ function beginRoll() {
   if (idx < 0) idx = Math.floor(Math.random() * names.length)
   const target = slotAngle(idx, names.length)
   let delta = ((target - drumAngle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2)
-  delta += Math.PI * 2 * 6
+  delta += Math.PI * 2 * 4
   spin = { from: drumAngle, delta, start: performance.now(), dur: ROLL_MS }
   spinName = names[idx]
 }
@@ -673,16 +675,22 @@ function frame(now) {
   const t = (now - startT) / 1000
   const phase = props.phase
 
-  // 转轮：滚动时高速旋转、减速停在中奖人胶囊正对观众
+  // 转轮：高速旋转 → 先快后慢 → 末段轻微回弹咔哒，停在中奖人胶囊正对观众
   if (spin) {
     const p = Math.min(1, (now - spin.start) / spin.dur)
-    const e = 1 - Math.pow(1 - p, 4)
+    const e = 1 - Math.pow(1 - p, 3)
     drumAngle = spin.from + spin.delta * e
     refs.drumGroup.rotation.x = drumAngle
     if (p >= 1) {
       spin = null
+      settleAt = now
       if (host.value) host.value.dataset.frontName = spinName || activeNames[0]
     }
+  } else if (settleAt > 0) {
+    const st = (now - settleAt) / 1000
+    const wobble = Math.exp(-st * 9) * Math.sin(st * 40) * 0.02
+    refs.drumGroup.rotation.x = drumAngle + wobble
+    if (st > 0.6) settleAt = -1
   }
 
   // 齿轮 / 仪表 / 灯点
@@ -732,12 +740,13 @@ function frame(now) {
     refs.muzzleLight.intensity = 0
   }
 
-  // 待机浮动 + 缓慢摆动（露出立体厚度）
-  const floatY = Math.sin(t * 1.25) * 0.07
-  const swayY = Math.sin(t * 0.55) * 0.055
-  const swayZ = Math.sin(t * 0.42) * 0.012
-  refs.gun.position.set(recoil * 0.6, floatY + recoil * 0.14, 0)
-  refs.gun.rotation.set(0, swayY + recoil * 0.06, swayZ + recoil * 0.085)
+  // 固定正面：不左右摆、不改变朝向，只保留轻微上下浮动；后坐力整枪后移回弹不旋转
+  const floatY = Math.sin(t * 1.2) * 0.055
+  refs.gun.position.set(recoil * 0.62, floatY + recoil * 0.06, 0)
+  refs.gun.rotation.set(0, 0, 0)
+  if ((frameNo++ % 20) === 0 && host.value) {
+    host.value.dataset.gunPose = `0.000,${refs.gun.rotation.y.toFixed(3)},${refs.gun.rotation.z.toFixed(3)}`
+  }
 
   renderer.render(scene, camera)
 }

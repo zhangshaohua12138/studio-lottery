@@ -44,6 +44,10 @@ const toast = ref(null)
 const soundOn = ref(true)
 const isFullscreen = ref(false)
 const closed = computed(() => !event.value || event.value.status !== 'open')
+const SUCK_MS = 1200
+const ROLL_MS = 3800
+const BURST_MS = 1200
+const POST_MS = 600
 let rollerTimer = null
 let pollTimer = null
 let timers = []
@@ -74,6 +78,7 @@ const drumNames = computed(() => {
   const arr = hold ? frozen.value : poolParticipants.value
   return arr.map((p) => p.name)
 })
+const hidePool = computed(() => phase.value !== 'idle' || Boolean(resultCard.value))
 const CAPSULE_TONES = ['pink', 'yellow', 'teal', 'orange']
 const capsuleTone = (idx) => CAPSULE_TONES[idx % CAPSULE_TONES.length]
 
@@ -272,13 +277,13 @@ function makeFlying() {
   const wrapTop = wrap?.top || 0
   const ex = `${Math.round((wrap?.width || 0) * 0.052)}px`
   const ey = `${Math.round((wrap?.height || 0) * 0.42)}px`
-  flying.value = Array.from({ length: 7 }, (_, i) => {
+  flying.value = Array.from({ length: 9 }, (_, i) => {
     const from = cells.length ? cells[Math.floor(Math.random() * cells.length)] : null
     return {
       id: `${Date.now()}-${i}`,
       name: from ? from.name : names[Math.floor(Math.random() * names.length)],
       tone: CAPSULE_TONES[i % CAPSULE_TONES.length],
-      delay: `${(i * 0.08).toFixed(2)}s`,
+      delay: `${(i * 0.055).toFixed(2)}s`,
       sx: `${Math.round((from ? from.x : wrapLeft) - wrapLeft)}px`,
       sy: `${Math.round((from ? from.y : wrapTop + window.innerHeight * 0.4) - wrapTop)}px`,
       ex,
@@ -358,8 +363,8 @@ async function fire() {
   applyPrizes(data.prizes)
   const w = data.winner
   pendingWinner.value = w.name
-  after(700, () => { phase.value = 'roll'; startRoller() })
-  after(700 + 1800, () => {
+  after(SUCK_MS, () => { phase.value = 'roll'; startRoller() })
+  after(SUCK_MS + ROLL_MS, () => {
     stopRoller()
     phase.value = 'burst'
     popName.value = w.name
@@ -370,13 +375,13 @@ async function fire() {
     playBoom()
     after(160, () => launchLanding(w))
   })
-  after(700 + 1800 + 900, () => {
+  after(SUCK_MS + ROLL_MS + BURST_MS, () => {
     phase.value = 'reveal'
     rollerName.value = w.name
     resultCard.value = { ...w }
     playCheer()
   })
-  after(700 + 1800 + 900 + 500, () => {
+  after(SUCK_MS + ROLL_MS + BURST_MS + POST_MS, () => {
     phase.value = 'idle'
     popName.value = ''
     refreshQuiet()
@@ -513,10 +518,14 @@ function dismissCard() {
               v-for="p in wallParticipants" :key="p.id"
               class="wall-cell"
               :data-pid="p.id"
-              :class="[p.state, { hot: (p.id === hotId && phase === 'roll') || p.id === justWonId, landed: p.id === justWonId }]"
+              :class="[p.state, { hot: (p.id === hotId && phase === 'roll' && !hidePool) || p.id === justWonId, landed: p.id === justWonId }]"
             >
               <i class="wall-num">{{ (p.idx % 100) + 1 }}</i>
-              <span class="name-chip" :class="`c-${capsuleTone(p.idx)}`">
+              <span
+                class="name-chip"
+                :class="[`c-${capsuleTone(p.idx)}`, { drained: hidePool && p.state === 'pool' && p.id !== justWonId }]"
+                :style="{ '--drain-delay': `${(p.idx % 12) * 32}ms` }"
+              >
                 {{ p.name }}
                 <em v-if="p.state === 'won' || p.id === justWonId">已中</em>
                 <em v-else-if="p.state === 'absent'">弃</em>
@@ -1061,14 +1070,20 @@ function dismissCard() {
 }
 .wall-num {
   position: absolute; left: 8px; bottom: -12px; font-style: normal; font-size: 58px; font-weight: 900;
-  color: rgba(255, 255, 255, 0.72); line-height: 1; pointer-events: none;
+  color: rgba(90, 165, 152, 0.2); line-height: 1; pointer-events: none;
 }
+.pink-mode .wall-num { color: rgba(255, 255, 255, 0.55); }
 .name-chip {
   position: relative; display: inline-flex; align-items: center; gap: 5px; max-width: 92%; padding: 7px 15px;
   border-radius: 999px; font-size: 15.5px; font-weight: 900; color: #1c1f26; letter-spacing: 0.02em;
   border: 2.5px solid #fff; box-shadow: 0 4px 10px rgba(40, 80, 75, 0.16);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   transition: transform 0.12s ease, box-shadow 0.12s ease, opacity 0.15s ease;
+}
+.name-chip.drained { animation: drainOut 0.3s ease var(--drain-delay, 0ms) forwards; pointer-events: none; }
+@keyframes drainOut {
+  0% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(0.35) translateY(-14px); }
 }
 .name-chip em { font-style: normal; font-size: 10.5px; font-weight: 800; padding: 1px 5px; border-radius: 999px; background: rgba(0, 0, 0, 0.14); }
 .c-pink { background: linear-gradient(160deg, #ffa9c8, #ff6ea4); }
@@ -1150,7 +1165,7 @@ function dismissCard() {
   font-weight: 900; font-size: clamp(14px, 1.2vw, 20px); color: #1c1f26; border: 2.5px solid #fff;
   box-shadow: 0 6px 14px rgba(30, 80, 75, 0.22); white-space: nowrap; opacity: 0;
   transform: translate(var(--sx), var(--sy));
-  animation: suckFly 1.05s cubic-bezier(0.45, 0.05, 0.75, 0.55) var(--delay) forwards;
+  animation: suckFly 0.82s cubic-bezier(0.45, 0.05, 0.75, 0.55) var(--delay) forwards;
 }
 @keyframes suckFly {
   0% { transform: translate(var(--sx), var(--sy)) translate(-50%, -50%) rotate(-8deg) scale(0.95); opacity: 0; }
