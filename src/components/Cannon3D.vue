@@ -78,9 +78,21 @@ function cleanNames(list) {
 }
 
 /* ---------- 转轮滚筒纹理：环向 u、轴向 v，胶囊与姓名（横向读） ---------- */
+function ensureDrumHas(name) {
+  if (!name || activeNames.includes(name)) return
+  activeNames = [...activeNames.slice(0, Math.max(1, activeNames.length - 1)), name]
+  if (refs.drum) {
+    const tex = paintDrumTexture(activeNames)
+    if (refs.drum.material.map) refs.drum.material.map.dispose()
+    refs.drum.material.map = tex
+    refs.drum.material.needsUpdate = true
+  }
+}
+
 function paintDrumTexture(names) {
   const N = names.length
-  return makeCanvasTexture(1024, 512, (ctx, W, H) => {
+  const W0 = Math.max(1024, N * 72)
+  return makeCanvasTexture(W0, 512, (ctx, W, H) => {
     const bg = ctx.createLinearGradient(0, 0, 0, H)
     bg.addColorStop(0, '#2b303b')
     bg.addColorStop(0.5, '#3a4150')
@@ -624,6 +636,7 @@ function resize() {
 }
 
 function beginRoll() {
+  ensureDrumHas(props.targetName)
   const names = activeNames.length ? activeNames : cleanNames(props.names)
   let idx = names.indexOf(props.targetName)
   if (idx < 0) idx = Math.floor(Math.random() * names.length)
@@ -634,6 +647,23 @@ function beginRoll() {
   spinName = names[idx]
 }
 let spinName = ''
+
+function snapToWinner() {
+  const want = props.targetName
+  if (!want) return
+  ensureDrumHas(want)
+  const names = activeNames.length ? activeNames : cleanNames(props.names)
+  const idx = names.indexOf(want)
+  if (idx < 0) return
+  const TAU = Math.PI * 2
+  const target = slotAngle(idx, names.length)
+  const cur = ((drumAngle % TAU) + TAU) % TAU
+  const delta = ((target - cur + Math.PI) % TAU + TAU) % TAU - Math.PI
+  if (Math.abs(delta) > 0.01) drumAngle += delta
+  if (refs.drumGroup) refs.drumGroup.rotation.x = drumAngle
+  spinName = want
+  if (host.value) host.value.dataset.frontName = want
+}
 
 function frame(now) {
   if (disposed) return
@@ -781,6 +811,9 @@ watch(() => props.phase, (p) => {
     inhaleAt = performance.now()
   } else if (p === 'burst') {
     burstAt = performance.now()
+    snapToWinner()
+  } else if (p === 'reveal') {
+    snapToWinner()
   }
 })
 </script>

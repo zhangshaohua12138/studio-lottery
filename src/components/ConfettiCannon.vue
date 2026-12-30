@@ -37,6 +37,10 @@ const pieces = ref([])
 const flying = ref([])
 const settling = ref(false)
 const addingPrizeId = ref('')
+const justWonId = ref('')
+const landing = ref(null)
+const remainFlash = ref(0)
+const toast = ref(null)
 const soundOn = ref(true)
 const isFullscreen = ref(false)
 const closed = computed(() => !event.value || event.value.status !== 'open')
@@ -253,15 +257,75 @@ function burstConfetti() {
 }
 function makeFlying() {
   const arr = frozen.value.length ? frozen.value : poolParticipants.value
-  const pick = arr.length ? arr[Math.floor(Math.random() * arr.length)] : { name: '姓名' }
-  flying.value = Array.from({ length: 7 }, (_, i) => ({
-    id: `${Date.now()}-${i}`,
-    name: pick.name,
-    tone: CAPSULE_TONES[i % CAPSULE_TONES.length],
-    delay: `${(i * 0.09).toFixed(2)}s`,
-    y: `${-8 + (i % 5) * 9}%`,
-    tilt: `${(i % 2 ? 1 : -1) * (6 + i * 2)}deg`,
-  }))
+  const names = arr.length ? arr.map((p) => p.name) : ['姓名']
+  const rootEl = root.value
+  const wrap = rootEl?.querySelector('.machine-wrap')?.getBoundingClientRect()
+  const cells = []
+  rootEl?.querySelectorAll('.wall-cell').forEach((el) => {
+    const r = el.getBoundingClientRect()
+    if (r.width <= 0 || r.bottom < 0 || r.top > window.innerHeight) return
+    const chip = el.querySelector('.name-chip')
+    const label = chip?.firstChild?.textContent?.trim() || ''
+    if (label) cells.push({ x: r.left + r.width / 2, y: r.top + r.height / 2, name: label })
+  })
+  const wrapLeft = wrap?.left || 0
+  const wrapTop = wrap?.top || 0
+  const ex = `${Math.round((wrap?.width || 0) * 0.052)}px`
+  const ey = `${Math.round((wrap?.height || 0) * 0.42)}px`
+  flying.value = Array.from({ length: 7 }, (_, i) => {
+    const from = cells.length ? cells[Math.floor(Math.random() * cells.length)] : null
+    return {
+      id: `${Date.now()}-${i}`,
+      name: from ? from.name : names[Math.floor(Math.random() * names.length)],
+      tone: CAPSULE_TONES[i % CAPSULE_TONES.length],
+      delay: `${(i * 0.08).toFixed(2)}s`,
+      sx: `${Math.round((from ? from.x : wrapLeft) - wrapLeft)}px`,
+      sy: `${Math.round((from ? from.y : wrapTop + window.innerHeight * 0.4) - wrapTop)}px`,
+      ex,
+      ey,
+      tilt: `${(i % 2 ? 1 : -1) * (10 + i * 3)}deg`,
+    }
+  })
+}
+function showToast(text, tone = 'ok') {
+  const id = `${Date.now()}-${Math.random()}`
+  toast.value = { id, text, tone }
+  after(2400, () => { if (toast.value && toast.value.id === id) toast.value = null })
+}
+function flashRemain() {
+  remainFlash.value += 1
+  const cur = remainFlash.value
+  after(1300, () => { if (remainFlash.value === cur) remainFlash.value = 0 })
+}
+function launchLanding(w) {
+  const rootEl = root.value
+  if (!rootEl) return
+  const pid = w.participantId || w.id
+  let cell = pid ? rootEl.querySelector(`.wall-cell[data-pid="${pid}"]`) : null
+  if (!cell) {
+    cell = Array.from(rootEl.querySelectorAll('.wall-cell')).find((el) => el.querySelector('.name-chip')?.firstChild?.textContent?.trim() === w.name) || null
+  }
+  let tx = window.innerWidth * 0.16
+  let ty = window.innerHeight * 0.5
+  if (cell) {
+    cell.scrollIntoView({ block: 'nearest' })
+    const r = cell.getBoundingClientRect()
+    tx = r.left + r.width / 2
+    ty = r.top + r.height / 2
+  }
+  const wrap = rootEl.querySelector('.machine-wrap')?.getBoundingClientRect()
+  const sx = wrap ? wrap.left + wrap.width * 0.06 : window.innerWidth * 0.7
+  const sy = wrap ? wrap.top + wrap.height * 0.42 : window.innerHeight * 0.45
+  const idx = Math.max(0, wallParticipants.value.findIndex((p) => p.id === pid))
+  landing.value = {
+    id: Date.now(), name: w.name, tone: capsuleTone(idx),
+    sx: `${Math.round(sx)}px`, sy: `${Math.round(sy)}px`,
+    tx: `${Math.round(tx)}px`, ty: `${Math.round(ty)}px`,
+  }
+  after(900, () => {
+    if (landing.value) landing.value = null
+    justWonId.value = pid
+  })
 }
 
 async function fire() {
@@ -275,6 +339,8 @@ async function fire() {
   message.value = ''
   resultCard.value = null
   popName.value = ''
+  landing.value = null
+  justWonId.value = ''
   // 动画期间冻结名单与滚轮集合
   frozen.value = poolParticipants.value.map((p) => ({ id: p.id, name: p.name }))
   pendingWinner.value = ''
@@ -302,6 +368,7 @@ async function fire() {
     filmRows.value = [other, w.name, names[(names.indexOf(w.name) + 1 + names.length) % Math.max(1, names.length)] || w.name]
     burstConfetti()
     playBoom()
+    after(160, () => launchLanding(w))
   })
   after(700 + 1800 + 900, () => {
     phase.value = 'reveal'
@@ -325,6 +392,8 @@ async function addPrize(p) {
     applyPrizes(data.prizes)
     message.value = `已临时加奖：「${p.level ? `${p.level} · ` : ''}${p.name}」名额 +1`
     playCheer()
+    flashRemain()
+    showToast(`已临时加奖 · ${p.level ? `${p.level} · ` : ''}${p.name} 名额 +1`, 'ok')
     refreshQuiet()
   } catch (e) {
     message.value = e.message
@@ -334,12 +403,17 @@ async function addPrize(p) {
 }
 async function returnWinner() {
   if (!resultCard.value || settling.value) return
+  const name = resultCard.value.name
   settling.value = true
   try {
     const data = await api.publicConfettiReturn(props.token, resultCard.value.id)
     applyPrizes(data.prizes)
-    message.value = `${resultCard.value.name} 已退回奖池，名额恢复，可重新抽取`
+    message.value = `${name} 已退回奖池，名额恢复，可重新抽取`
     resultCard.value = null
+    landing.value = null
+    justWonId.value = ''
+    flashRemain()
+    showToast(`${name} 已退回奖池 · 名额 +1 · 可重新抽取`, 'info')
     setFilmDefault()
     refreshQuiet()
   } catch (e) {
@@ -358,6 +432,10 @@ async function absentWinner() {
     applyPrizes(data.prizes)
     message.value = `${name} 已记缺席弃权，名额恢复，本活动不再抽中该人`
     resultCard.value = null
+    landing.value = null
+    justWonId.value = ''
+    flashRemain()
+    showToast(`${name} 已缺席弃权 · 名额 +1 · 不再进池`, 'warn')
     setFilmDefault()
     refreshQuiet()
   } catch (e) {
@@ -375,9 +453,9 @@ function dismissCard() {
 
 <template>
   <div ref="root" class="cannon-screen" :class="{ embedded, 'pink-mode': pinkMode, firing: animating }">
-    <!-- 背景青绿色块 -->
-    <div class="bg-blob" aria-hidden="true"></div>
-    <div class="bg-soft" aria-hidden="true"></div>
+    <!-- 柔和背景：薄荷绿→奶油白渐变 + 极淡纸屑点 -->
+    <div class="bg-glow" aria-hidden="true"></div>
+    <div class="bg-speckle" aria-hidden="true"></div>
 
     <header class="cs-head">
       <div class="cs-kicker">礼 花 炮</div>
@@ -396,9 +474,10 @@ function dismissCard() {
       <!-- 左侧：奖项余量 + 奖项档位 + 姓名墙 -->
       <aside class="left-panel">
         <div class="prize-head">
-          <div class="remain-plate">
+          <div class="remain-plate" :class="{ 'flash-up': remainFlash > 0 }">
             <span class="remain-label">奖项余量</span>
             <span class="remain-num">{{ selectedPrize ? `${selectedPrize.remaining} / ${selectedPrize.quantity}` : '— / —' }}</span>
+            <span v-if="remainFlash > 0" :key="remainFlash" class="remain-plus">+1</span>
           </div>
           <div class="prize-title-plate">
             <span class="prize-title-label">当前档位</span>
@@ -433,12 +512,13 @@ function dismissCard() {
             <span
               v-for="p in wallParticipants" :key="p.id"
               class="wall-cell"
-              :class="[p.state, { hot: p.id === hotId && phase === 'roll' }]"
+              :data-pid="p.id"
+              :class="[p.state, { hot: (p.id === hotId && phase === 'roll') || p.id === justWonId, landed: p.id === justWonId }]"
             >
               <i class="wall-num">{{ (p.idx % 100) + 1 }}</i>
               <span class="name-chip" :class="`c-${capsuleTone(p.idx)}`">
                 {{ p.name }}
-                <em v-if="p.state === 'won'">已中</em>
+                <em v-if="p.state === 'won' || p.id === justWonId">已中</em>
                 <em v-else-if="p.state === 'absent'">弃</em>
               </span>
             </span>
@@ -454,7 +534,7 @@ function dismissCard() {
           <div v-if="phase === 'suck' || phase === 'roll'" class="suck-zone" aria-hidden="true">
             <span
               v-for="f in flying" :key="f.id" class="fly-capsule" :class="`c-${f.tone}`"
-              :style="{ '--delay': f.delay, '--y': f.y, '--tilt': f.tilt }"
+              :style="{ '--delay': f.delay, '--sx': f.sx, '--sy': f.sy, '--ex': f.ex, '--ey': f.ey, '--tilt': f.tilt }"
             >{{ f.name }}</span>
             <span class="suction-glow"></span>
           </div>
@@ -763,6 +843,19 @@ function dismissCard() {
       <div class="pop-capsule">{{ popName }}</div>
     </div>
 
+    <!-- 中奖胶囊：从枪口弹出落入左侧姓名墙对应格 -->
+    <div v-if="landing" class="landing-layer" aria-hidden="true">
+      <span
+        class="landing-capsule" :class="`c-${landing.tone}`"
+        :style="{ '--sx': landing.sx, '--sy': landing.sy, '--tx': landing.tx, '--ty': landing.ty }"
+      >{{ landing.name }}</span>
+    </div>
+
+    <!-- 操作反馈提示（加奖 / 退回 / 弃权） -->
+    <transition name="toast">
+      <div v-if="toast" :key="toast.id" class="cs-toast" :class="toast.tone" role="status">{{ toast.text }}</div>
+    </transition>
+
     <!-- 五彩纸屑 -->
     <div v-if="pieces.length" class="confetti-layer" aria-hidden="true">
       <span
@@ -805,35 +898,47 @@ function dismissCard() {
 </template>
 
 <style scoped>
-/* ============ 页面底色：薄荷绿 → 奶白，中奖切粉色 ============ */
+/* ============ 页面底色：薄荷绿 → 奶油白细腻渐变，中奖切粉色 ============ */
 .cannon-screen {
   position: relative; min-height: 100vh; min-height: 100dvh; box-sizing: border-box; overflow: hidden;
   padding: 16px 30px 24px; color: #243b3a; text-align: left;
   font-family: "PingFang SC", "Microsoft YaHei", "HarmonyOS Sans SC", system-ui, sans-serif;
   background:
-    radial-gradient(900px 560px at 8% 8%, rgba(255, 255, 255, 0.85), transparent 62%),
-    radial-gradient(900px 640px at 96% 90%, rgba(255, 224, 150, 0.45), transparent 62%),
-    linear-gradient(135deg, #c9f2e3 0%, #e3f8ee 42%, #f7fbf2 72%, #fff9ea 100%);
+    radial-gradient(1100px 720px at 10% 4%, rgba(255, 255, 255, 0.92), transparent 62%),
+    radial-gradient(1000px 700px at 96% 96%, rgba(255, 236, 196, 0.4), transparent 64%),
+    linear-gradient(135deg, #dbf5eb 0%, #ebf9f1 40%, #f9fcf4 72%, #fffbf1 100%);
   display: flex; flex-direction: column; transition: background 0.4s ease;
 }
-.bg-blob {
-  position: absolute; right: -7%; top: 4%; width: 57%; height: 92%; z-index: 0; pointer-events: none;
-  background: radial-gradient(circle at 34% 26%, #8ff0dc 0%, #4ad4bd 44%, #2bb8a2 78%, #23a892 100%);
-  border-radius: 52% 48% 46% 54% / 50% 46% 54% 50%;
-  box-shadow: inset 0 20px 60px rgba(255, 255, 255, 0.35); transition: background 0.4s ease, opacity 0.4s ease;
+.bg-glow {
+  position: absolute; right: -12%; top: -10%; width: 66%; height: 96%; z-index: 0; pointer-events: none;
+  background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.82) 0%, rgba(214, 247, 236, 0.5) 38%, rgba(214, 247, 236, 0) 70%);
+  border-radius: 50%; transition: background 0.4s ease, opacity 0.4s ease;
 }
-.bg-soft {
-  position: absolute; left: -8%; bottom: -22%; width: 46%; height: 58%; z-index: 0; pointer-events: none;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.75), transparent 68%); border-radius: 50%;
+.bg-speckle {
+  position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: 0.42;
+  background-image:
+    radial-gradient(circle at 11% 17%, rgba(255, 143, 186, 0.55) 0 3px, transparent 3.5px),
+    radial-gradient(circle at 26% 63%, rgba(86, 214, 196, 0.55) 0 2.5px, transparent 3px),
+    radial-gradient(circle at 40% 11%, rgba(255, 201, 60, 0.6) 0 3px, transparent 3.5px),
+    radial-gradient(circle at 54% 79%, rgba(255, 160, 73, 0.55) 0 2.5px, transparent 3px),
+    radial-gradient(circle at 68% 21%, rgba(86, 214, 196, 0.5) 0 3px, transparent 3.5px),
+    radial-gradient(circle at 78% 57%, rgba(255, 143, 186, 0.5) 0 2.5px, transparent 3px),
+    radial-gradient(circle at 89% 14%, rgba(255, 201, 60, 0.55) 0 3px, transparent 3.5px),
+    radial-gradient(circle at 94% 77%, rgba(86, 214, 196, 0.5) 0 2.5px, transparent 3px),
+    radial-gradient(circle at 7% 85%, rgba(255, 201, 60, 0.5) 0 2.5px, transparent 3px),
+    radial-gradient(circle at 33% 91%, rgba(255, 143, 186, 0.45) 0 2.5px, transparent 3px),
+    radial-gradient(circle at 61% 44%, rgba(255, 160, 73, 0.4) 0 2px, transparent 2.5px);
+  background-repeat: no-repeat;
 }
 .cannon-screen.pink-mode {
   background:
     radial-gradient(900px 560px at 50% 42%, #ffe2ee 0%, #ffb1d1 42%, #ff78ab 78%, #f45792 100%);
 }
-.cannon-screen.pink-mode .bg-blob {
-  background: radial-gradient(circle at 34% 26%, #ffd0e2 0%, #ff91bb 48%, #ff5e9c 82%, #ee4488 100%); opacity: 0.55;
+.cannon-screen.pink-mode .bg-glow {
+  background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0) 70%); opacity: 0.6;
 }
-.cannon-screen > :not(.bg-blob):not(.bg-soft):not(.confetti-layer):not(.pop-layer):not(.winner-card) { position: relative; z-index: 2; }
+.cannon-screen.pink-mode .bg-speckle { opacity: 0.16; }
+.cannon-screen > :not(.bg-glow):not(.bg-speckle):not(.confetti-layer):not(.pop-layer):not(.landing-layer):not(.winner-card):not(.cs-toast) { position: relative; z-index: 2; }
 
 .cs-head { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .cs-kicker {
@@ -871,9 +976,27 @@ function dismissCard() {
 /* ============ 左侧奶白卡片 ============ */
 .prize-head { display: flex; gap: 10px; align-items: stretch; flex-wrap: wrap; }
 .remain-plate {
-  flex: none; min-width: 132px; padding: 9px 18px 8px; border-radius: 20px; text-align: center;
+  position: relative; flex: none; min-width: 132px; padding: 9px 18px 8px; border-radius: 20px; text-align: center;
   background: linear-gradient(160deg, #fffdf6, #fff2d8); border: 2px solid #ffffff;
   box-shadow: 0 10px 22px rgba(60, 130, 110, 0.16);
+}
+.remain-plate.flash-up { animation: remainPulse 0.8s ease; }
+.remain-plus {
+  position: absolute; right: -10px; top: -14px; padding: 2px 11px; border-radius: 999px;
+  background: linear-gradient(160deg, #ffd166, #ff9f1c); color: #fff; font-size: 15px; font-weight: 900;
+  border: 2px solid #fff; box-shadow: 0 6px 14px rgba(240, 140, 20, 0.42); pointer-events: none;
+  animation: plusPop 1.25s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+@keyframes remainPulse {
+  0% { transform: scale(1); }
+  25% { transform: scale(1.09); box-shadow: 0 0 0 5px rgba(255, 180, 60, 0.42), 0 12px 26px rgba(255, 150, 40, 0.35); }
+  100% { transform: scale(1); }
+}
+@keyframes plusPop {
+  0% { transform: translateY(6px) scale(0.4); opacity: 0; }
+  18% { transform: translateY(-2px) scale(1.15); opacity: 1; }
+  70% { transform: translateY(-8px) scale(1); opacity: 1; }
+  100% { transform: translateY(-24px) scale(0.9); opacity: 0; }
 }
 .remain-label { display: block; font-size: 12.5px; font-weight: 700; color: #7f9a92; letter-spacing: 0.08em; }
 .remain-num { display: block; margin-top: 1px; font-size: 26px; font-weight: 900; color: #ff8a00; line-height: 1.15; font-variant-numeric: tabular-nums; }
@@ -958,6 +1081,11 @@ function dismissCard() {
 .wall-cell.absent .name-chip { filter: grayscale(0.4); }
 .wall-cell.hot { border-color: #ffd166; box-shadow: 0 0 0 4px rgba(255, 209, 102, 0.35), 0 8px 18px rgba(255, 160, 40, 0.25); transform: translateY(-2px); }
 .wall-cell.hot .name-chip { transform: scale(1.08); box-shadow: 0 0 20px rgba(255, 120, 170, 0.55); }
+.wall-cell.landed { animation: landPulse 0.55s ease 2; }
+@keyframes landPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 150, 190, 0); }
+  50% { box-shadow: 0 0 0 6px rgba(255, 150, 190, 0.45), 0 8px 22px rgba(255, 120, 170, 0.35); border-color: #ffb3d0; }
+}
 
 /* ============ 右侧礼花炮机器 ============ */
 .machine-wrap { position: relative; width: min(1080px, 100%); flex: none; }
@@ -1015,19 +1143,20 @@ function dismissCard() {
 .film-reel.rolling .film-row.top .film-capsule { filter: brightness(0.8) blur(0.3px); }
 .film-reel.rolling .film-row.mid .film-capsule { filter: blur(0.4px); }
 
-/* 吸入的姓名胶囊 */
+/* 吸入的姓名胶囊：从姓名墙各自格子飞入枪口 */
 .suck-zone { position: absolute; inset: 0; z-index: 4; pointer-events: none; overflow: visible; }
 .fly-capsule {
-  position: absolute; left: 1%; top: calc(43% + var(--y)); padding: 8px 17px; border-radius: 999px;
+  position: absolute; left: 0; top: 0; padding: 8px 17px; border-radius: 999px;
   font-weight: 900; font-size: clamp(14px, 1.2vw, 20px); color: #1c1f26; border: 2.5px solid #fff;
-  box-shadow: 0 6px 14px rgba(30, 80, 75, 0.22); white-space: nowrap;
-  animation: suckFly 1.15s cubic-bezier(0.45, 0.05, 0.75, 0.55) var(--delay) forwards;
+  box-shadow: 0 6px 14px rgba(30, 80, 75, 0.22); white-space: nowrap; opacity: 0;
+  transform: translate(var(--sx), var(--sy));
+  animation: suckFly 1.05s cubic-bezier(0.45, 0.05, 0.75, 0.55) var(--delay) forwards;
 }
 @keyframes suckFly {
-  0% { transform: translate(-420px, 34px) rotate(-8deg) scale(0.95); opacity: 0; }
-  18% { opacity: 1; }
+  0% { transform: translate(var(--sx), var(--sy)) translate(-50%, -50%) rotate(-8deg) scale(0.95); opacity: 0; }
+  14% { opacity: 1; }
   70% { opacity: 1; }
-  100% { transform: translate(58px, -6px) rotate(var(--tilt)) scale(0.42); opacity: 0.08; }
+  100% { transform: translate(var(--ex), var(--ey)) translate(-50%, -50%) rotate(var(--tilt)) scale(0.3); opacity: 0.05; }
 }
 .suction-glow {
   position: absolute; left: 4%; top: 39%; width: 12%; height: 17%; border-radius: 50%;
@@ -1081,6 +1210,39 @@ function dismissCard() {
 }
 @keyframes bandIn { from { opacity: 0; transform: translateY(-50%) scaleY(0.4); } to { opacity: 1; transform: translateY(-50%) scaleY(1); } }
 @keyframes beamSweep { from { opacity: 0; transform: translateY(-50%) scaleX(0.2); } to { opacity: 1; transform: translateY(-50%) scaleX(1); } }
+
+/* ============ 中奖胶囊从枪口飞入姓名墙空格位 ============ */
+.landing-layer { position: fixed; inset: 0; z-index: 55; pointer-events: none; overflow: hidden; }
+.landing-capsule {
+  position: absolute; left: 0; top: 0; padding: 10px 26px; border-radius: 999px;
+  font-weight: 900; font-size: clamp(18px, 1.8vw, 30px); color: #1c1f26; border: 4px solid #fff;
+  box-shadow: 0 10px 26px rgba(210, 50, 120, 0.38), 0 0 0 6px rgba(255, 255, 255, 0.28);
+  white-space: nowrap; opacity: 0;
+  animation: landFly 0.9s cubic-bezier(0.25, 0.6, 0.3, 1) both;
+}
+@keyframes landFly {
+  0% { transform: translate(var(--sx), var(--sy)) translate(-50%, -50%) scale(0.35) rotate(-10deg); opacity: 0; }
+  12% { opacity: 1; }
+  55% { transform: translate(calc((var(--sx) + var(--tx)) / 2), calc((var(--sy) + var(--ty)) / 2 - 90px)) translate(-50%, -50%) scale(1.08) rotate(-3deg); opacity: 1; }
+  100% { transform: translate(var(--tx), var(--ty)) translate(-50%, -50%) scale(0.92) rotate(0deg); opacity: 1; }
+}
+
+/* ============ 操作反馈提示 ============ */
+.cs-toast {
+  position: fixed; right: 30px; top: 76px; z-index: 75;
+  padding: 12px 26px; border-radius: 999px; font-size: 17px; font-weight: 800; white-space: nowrap;
+  border: 2.5px solid #fff; box-shadow: 0 14px 34px rgba(20, 90, 80, 0.24);
+  background: linear-gradient(160deg, #f4fffb, #d9f6ec); color: #1a6c60;
+  animation: toastIn 0.32s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+}
+.cs-toast.info { background: linear-gradient(160deg, #fffaf0, #ffefc9); color: #a05f00; }
+.cs-toast.warn { background: linear-gradient(160deg, #fff2f7, #ffd8e5); color: #c02560; }
+@keyframes toastIn {
+  from { opacity: 0; transform: translateY(-14px) scale(0.92); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.toast-leave-active { transition: opacity 0.25s ease, transform 0.25s ease; }
+.toast-leave-to { opacity: 0; transform: translateY(-10px); }
 
 /* ============ 纸屑 ============ */
 .confetti-layer { position: fixed; inset: 0; z-index: 45; pointer-events: none; overflow: hidden; }
@@ -1205,5 +1367,6 @@ function dismissCard() {
   .wc-remain { font-size: 15px; }
   .wc-remain b { font-size: 18px; }
   .wc-btn.primary { font-size: 17px; padding: 11px 30px; }
+  .cs-toast { right: 12px; top: 64px; font-size: 13.5px; padding: 9px 16px; max-width: calc(100vw - 24px); white-space: normal; text-align: center; }
 }
 </style>
