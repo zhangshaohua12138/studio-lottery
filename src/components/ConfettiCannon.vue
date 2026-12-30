@@ -942,7 +942,7 @@ function dismissCard() {
 .wall-cell.hot .name-chip { transform: scale(1.08); box-shadow: 0 0 20px rgba(255, 120, 170, 0.55); }
 
 /* ============ 右侧礼花炮机器 ============ */
-.machine-wrap { position: relative; width: min(1000px, 100%); flex: none; }
+.machine-wrap { position: relative; width: min(1080px, 100%); flex: none; }
 .machine { position: relative; width: 100%; aspect-ratio: 900 / 620; user-select: none; }
 .cannon-svg { width: 100%; height: 100%; display: block; overflow: visible; }
 .svg-prize-text { font-size: 20px; font-weight: 800; fill: #5b6673; letter-spacing: 0.06em; }
