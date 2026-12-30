@@ -352,6 +352,7 @@ async function fire() {
   makeFlying()
   phase.value = 'suck'
   playWhoosh()
+  const fireStart = performance.now()
   let data
   try {
     data = await api.publicConfettiDraw(props.token, { prizeId: prize.id })
@@ -363,8 +364,12 @@ async function fire() {
   applyPrizes(data.prizes)
   const w = data.winner
   pendingWinner.value = w.name
-  after(SUCK_MS, () => { phase.value = 'roll'; startRoller() })
-  after(SUCK_MS + ROLL_MS, () => {
+  // 整体节奏按「点开炮」起算（网络耗时吃掉吸入时间则顺延），保证总时长稳定
+  const elapsed = performance.now() - fireStart
+  const base = Math.max(elapsed, SUCK_MS)
+  const delayTo = (ms) => Math.max(0, ms - elapsed)
+  after(delayTo(base), () => { phase.value = 'roll'; startRoller() })
+  after(delayTo(base + ROLL_MS), () => {
     stopRoller()
     phase.value = 'burst'
     popName.value = w.name
@@ -375,13 +380,13 @@ async function fire() {
     playBoom()
     after(160, () => launchLanding(w))
   })
-  after(SUCK_MS + ROLL_MS + BURST_MS, () => {
+  after(delayTo(base + ROLL_MS + BURST_MS), () => {
     phase.value = 'reveal'
     rollerName.value = w.name
     resultCard.value = { ...w }
     playCheer()
   })
-  after(SUCK_MS + ROLL_MS + BURST_MS + POST_MS, () => {
+  after(delayTo(base + ROLL_MS + BURST_MS + POST_MS), () => {
     phase.value = 'idle'
     popName.value = ''
     refreshQuiet()
