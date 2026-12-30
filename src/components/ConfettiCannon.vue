@@ -64,7 +64,21 @@ const absentIds = computed(() => new Set(confettiWinners.value
 const poolParticipants = computed(() => participants.value.filter((p) =>
   !absentIds.value.has(p.id) && (event.value?.allowRepeat || !activeWinnerIds.value.has(p.id))))
 const slotOrder = ref([])
+const drawnId = ref('')
 let pendingShuffle = true
+/* 已中奖/缺席弃权的人按抽中/弃权先后沉底；刚抽中、落位中的人也先沉底 */
+const sunkIds = computed(() => {
+  const ids = []
+  const push = (id) => { if (id && !ids.includes(id)) ids.push(id) }
+  const list = [...confettiWinners.value].reverse()
+    .sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')))
+  for (const w of list) {
+    const st = w.status || 'active'
+    if (st === 'active' || st === 'absent') push(w.participantId)
+  }
+  push(drawnId.value)
+  return ids
+})
 const wallParticipants = computed(() => {
   const list = participants.value
   if (!list.length) return []
@@ -81,28 +95,22 @@ const wallParticipants = computed(() => {
     }
   })
 })
-/* 待开炮时把可抽姓名随机打乱到剩余格子；已中/弃权的格子保持原位 */
+/* 姓名墙排序：可抽姓名随机打乱排在前，已中/弃权按抽中/弃权先后沉底到最后 */
 function reshuffleWall() {
   const ids = participants.value.map((p) => p.id)
   if (!ids.length) return
-  const terminal = (id) => id === justWonId.value || activeWinnerIds.value.has(id) || absentIds.value.has(id)
-  const slots = slotOrder.value.filter((id) => ids.includes(id))
-  for (const id of ids) if (!slots.includes(id)) slots.push(id)
-  const poolSlots = []
-  const poolIds = []
-  slots.forEach((id, i) => {
-    if (!terminal(id)) { poolSlots.push(i); poolIds.push(id) }
-  })
-  const shuffled = poolIds.slice()
-  for (let i = shuffled.length - 1; i > 0; i--) {
+  const sunk = sunkIds.value.filter((id) => ids.includes(id))
+  const sunkSet = new Set(sunk)
+  const pool = ids.filter((id) => !sunkSet.has(id))
+  for (let i = pool.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1))
-    const tmp = shuffled[i]
-    shuffled[i] = shuffled[j]
-    shuffled[j] = tmp
+    const tmp = pool[i]
+    pool[i] = pool[j]
+    pool[j] = tmp
   }
-  if (shuffled.length > 1 && shuffled.every((id, i) => id === poolIds[i])) shuffled.push(shuffled.shift())
-  poolSlots.forEach((slot, k) => { slots[slot] = shuffled[k] })
-  slotOrder.value = slots
+  const prev = slotOrder.value.filter((id) => !sunkSet.has(id))
+  if (pool.length > 1 && prev.length === pool.length && pool.every((id, i) => id === prev[i])) pool.push(pool.shift())
+  slotOrder.value = [...pool, ...sunk]
 }
 const selectedPrize = computed(() => prizes.value.find((p) => p.id === selectedPrizeId.value) || null)
 const animating = computed(() => phase.value !== 'idle')
@@ -138,6 +146,7 @@ async function load() {
   try {
     const data = await api.publicEvent(props.token)
     event.value = data.event
+    if (drawnId.value && activeWinnerIds.value.has(drawnId.value)) drawnId.value = ''
     ensureSelectedPrize()
     if (pendingShuffle && !animating.value && !resultCard.value) {
       reshuffleWall()
@@ -386,6 +395,7 @@ async function fire() {
   popName.value = ''
   landing.value = null
   justWonId.value = ''
+  drawnId.value = ''
   // 动画期间冻结名单与滚轮集合
   frozen.value = poolParticipants.value.map((p) => ({ id: p.id, name: p.name }))
   pendingWinner.value = ''
@@ -404,6 +414,7 @@ async function fire() {
   applyPrizes(data.prizes)
   const w = data.winner
   pendingWinner.value = w.name
+  drawnId.value = w.participantId || ''
   // 整体节奏按「点开炮」起算（网络耗时吃掉吸入时间则顺延），保证总时长稳定
   const elapsed = performance.now() - fireStart
   const base = Math.max(elapsed, SUCK_MS)
@@ -411,6 +422,7 @@ async function fire() {
   after(delayTo(base), () => { phase.value = 'roll'; startRoller() })
   after(delayTo(base + ROLL_MS), () => {
     stopRoller()
+    reshuffleWall()
     phase.value = 'burst'
     popName.value = w.name
     const names = frozen.value.map((p) => p.name)
@@ -454,6 +466,7 @@ async function addPrize(p) {
 async function returnWinner() {
   if (!resultCard.value || settling.value) return
   const name = resultCard.value.name
+  drawnId.value = ''
   pendingShuffle = true
   settling.value = true
   try {
@@ -477,6 +490,7 @@ async function absentWinner() {
   if (!resultCard.value || settling.value) return
   const name = resultCard.value.name
   if (!window.confirm(`确认 ${name} 缺席弃权？名额恢复可重抽，该人本活动后续不再被抽中。`)) return
+  drawnId.value = ''
   pendingShuffle = true
   settling.value = true
   try {
@@ -501,6 +515,9 @@ function dismissCard() {
   phase.value = 'idle'
   reshuffleWall()
   setFilmDefault()
+  const wall = root.value?.querySelector('.name-wall')
+  if (wall) wall.scrollTop = 0
+  if (!props.embedded) window.scrollTo(0, 0)
 }
 </script>
 
