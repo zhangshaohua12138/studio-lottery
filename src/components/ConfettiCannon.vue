@@ -439,7 +439,7 @@ function dismissCard() {
           </div>
 
           <div class="machine" :class="{ spinning: phase === 'roll', shooting: phase === 'burst', fired: phase === 'reveal' }">
-            <svg class="cannon-svg" viewBox="0 0 900 620" aria-hidden="true">
+            <svg class="cannon-svg" viewBox="0 0 1200 860" aria-hidden="true">
               <defs>
                 <linearGradient id="mtMetal" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stop-color="#ffffff" />
@@ -488,223 +488,209 @@ function dismissCard() {
                   <stop offset="55%" stop-color="#ff7db0" stop-opacity="0.45" />
                   <stop offset="100%" stop-color="#ff7db0" stop-opacity="0" />
                 </radialGradient>
-                <filter id="mtShadow" x="-20%" y="-20%" width="140%" height="140%">
-                  <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#3b8f82" flood-opacity="0.22" />
+                <filter id="mtShadow" x="-15%" y="-15%" width="130%" height="130%">
+                  <feDropShadow dx="0" dy="10" stdDeviation="11" flood-color="#3b8f82" flood-opacity="0.24" />
                 </filter>
               </defs>
 
-              <ellipse cx="460" cy="592" rx="392" ry="22" fill="rgba(40,120,108,.18)" />
+              <!-- 地面投影 -->
+              <ellipse cx="640" cy="838" rx="510" ry="20" fill="rgba(40,120,108,.16)" />
 
-              <!-- 握把 -->
-              <g transform="rotate(17 780 530)">
-                <rect x="716" y="430" width="132" height="196" rx="34" fill="url(#mtGrip)" stroke="#56616f" stroke-width="5" />
-                <rect x="736" y="452" width="92" height="28" rx="14" fill="rgba(255,255,255,.65)" />
-                <text x="782" y="555" text-anchor="middle" font-size="20" font-weight="800" fill="#b06a86" transform="rotate(90 782 555)" letter-spacing="4">LUCKY</text>
+              <!-- 握把：从机身右下方斜向下伸出，顶部插入机身内（与机身连通） -->
+              <g transform="rotate(-16 978 570)">
+                <rect x="900" y="536" width="156" height="304" rx="42" fill="url(#mtGrip)" stroke="#56616f" stroke-width="8" />
+                <rect x="922" y="552" width="112" height="26" rx="13" fill="rgba(255,255,255,.65)" />
+                <rect x="926" y="598" width="104" height="212" rx="24" fill="rgba(255,255,255,.26)" />
+                <text x="978" y="712" text-anchor="middle" font-size="24" font-weight="800" fill="#b06a86" transform="rotate(90 978 712)" letter-spacing="5">LUCKY</text>
               </g>
 
-              <!-- 炮口 / 吸入口（朝左） -->
-              <g class="muzzle">
-                <rect x="34" y="210" width="120" height="58" rx="16" fill="url(#mtMetal)" stroke="#56616f" stroke-width="5" />
-                <rect x="46" y="224" width="70" height="10" rx="5" fill="rgba(255,255,255,.8)" />
-                <rect x="40" y="268" width="112" height="58" rx="12" fill="url(#mtFilm)" stroke="#56616f" stroke-width="5" />
-                <rect x="54" y="286" width="78" height="8" rx="4" fill="rgba(255,255,255,.18)" />
-                <rect x="34" y="326" width="120" height="46" rx="16" fill="url(#mtMetal)" stroke="#56616f" stroke-width="5" />
-                <rect x="46" y="338" width="70" height="9" rx="4.5" fill="rgba(255,255,255,.8)" />
-                <circle cx="132" cy="238" r="7" fill="#d7dde5" stroke="#7a8592" stroke-width="3" />
-                <circle cx="132" cy="348" r="7" fill="#d7dde5" stroke="#7a8592" stroke-width="3" />
-                <ellipse class="muzzle-light" cx="96" cy="297" rx="66" ry="44" fill="url(#mtGlow)" />
-              </g>
-
-              <!-- 顶部散热栅提柄 -->
+              <!-- 枪管（左）：长筒身，左端炮口完整露出，上下银灰框 + 中间深色口 -->
               <g>
-                <rect x="556" y="76" width="156" height="46" rx="16" fill="url(#mtMetalDeep)" stroke="#56616f" stroke-width="5" />
-                <rect x="568" y="84" width="132" height="8" rx="4" fill="rgba(255,255,255,.8)" />
-                <g stroke="#8a95a2" stroke-width="5" stroke-linecap="round">
-                  <line x1="584" y1="92" x2="584" y2="110" />
-                  <line x1="602" y1="92" x2="602" y2="110" />
-                  <line x1="620" y1="92" x2="620" y2="110" />
-                  <line x1="638" y1="92" x2="638" y2="110" />
-                  <line x1="656" y1="92" x2="656" y2="110" />
-                  <line x1="674" y1="92" x2="674" y2="110" />
-                </g>
+                <rect x="88" y="320" width="388" height="164" rx="34" fill="url(#mtMetal)" stroke="#56616f" stroke-width="8" />
+                <rect x="104" y="334" width="336" height="18" rx="9" fill="rgba(255,255,255,.78)" />
+                <rect x="48" y="300" width="112" height="204" rx="34" fill="url(#mtMetalDeep)" stroke="#56616f" stroke-width="8" />
+                <rect x="62" y="316" width="58" height="12" rx="6" fill="rgba(255,255,255,.8)" />
+                <rect x="84" y="364" width="306" height="76" rx="24" fill="url(#mtFilm)" stroke="#56616f" stroke-width="6" />
+                <rect x="104" y="384" width="190" height="9" rx="4.5" fill="rgba(255,255,255,.16)" />
+                <rect x="368" y="306" width="76" height="192" rx="24" fill="url(#mtMetalDeep)" stroke="#56616f" stroke-width="8" />
+                <circle cx="68" cy="344" r="8" fill="#d7dde5" stroke="#7a8592" stroke-width="3" />
+                <circle cx="68" cy="460" r="8" fill="#d7dde5" stroke="#7a8592" stroke-width="3" />
+                <ellipse class="muzzle-light" cx="150" cy="402" rx="104" ry="60" fill="url(#mtGlow)" />
               </g>
 
-              <!-- 上主炮身 -->
+              <!-- 顶部散热栅提柄 / 瞄具 -->
+              <g>
+                <rect x="818" y="106" width="158" height="48" rx="16" fill="url(#mtMetalDeep)" stroke="#56616f" stroke-width="6" />
+                <rect x="830" y="114" width="134" height="8" rx="4" fill="rgba(255,255,255,.8)" />
+                <g stroke="#8a95a2" stroke-width="5" stroke-linecap="round">
+                  <line x1="846" y1="122" x2="846" y2="140" />
+                  <line x1="864" y1="122" x2="864" y2="140" />
+                  <line x1="882" y1="122" x2="882" y2="140" />
+                  <line x1="900" y1="122" x2="900" y2="140" />
+                  <line x1="918" y1="122" x2="918" y2="140" />
+                  <line x1="936" y1="122" x2="936" y2="140" />
+                </g>
+                <rect x="962" y="122" width="24" height="34" rx="8" fill="url(#mtMetalDeep)" stroke="#56616f" stroke-width="5" />
+              </g>
+
+              <!-- 主机身 + 下腹一体轮廓 -->
               <g filter="url(#mtShadow)">
-                <rect x="126" y="112" width="592" height="316" rx="38" fill="url(#mtMetal)" stroke="#56616f" stroke-width="5" />
-                <rect x="136" y="122" width="572" height="18" rx="9" fill="rgba(255,255,255,.75)" />
+                <path d="M 442 168 H 966 Q 1030 168 1030 230 V 504 Q 1030 546 998 568 L 992 622 Q 986 662 940 662 H 604 Q 558 662 552 618 L 546 568 Q 498 560 448 550 Q 394 542 394 490 V 220 Q 394 168 442 168 Z" fill="url(#mtMetal)" stroke="#56616f" stroke-width="8" stroke-linejoin="round" />
+                <path d="M 424 188 H 990" fill="none" stroke="rgba(255,255,255,.78)" stroke-width="10" stroke-linecap="round" />
+                <circle cx="414" cy="192" r="11" fill="#cfd6de" stroke="#56616f" stroke-width="4" />
+                <path d="M 407 192 h 14 M 414 185 v 14" stroke="#56616f" stroke-width="3.6" stroke-linecap="round" />
+                <circle cx="1014" cy="192" r="11" fill="#cfd6de" stroke="#56616f" stroke-width="4" />
+                <path d="M 1007 192 h 14 M 1014 185 v 14" stroke="#56616f" stroke-width="3.6" stroke-linecap="round" />
+                <circle cx="418" cy="512" r="11" fill="#cfd6de" stroke="#56616f" stroke-width="4" />
+                <path d="M 411 512 h 14 M 418 505 v 14" stroke="#56616f" stroke-width="3.6" stroke-linecap="round" />
 
                 <!-- 左侧粉色面板 -->
-                <rect x="150" y="134" width="324" height="238" rx="26" fill="url(#mtPink)" stroke="#6a7481" stroke-width="3" />
-                <circle cx="164" cy="146" r="11" fill="#cfd6de" stroke="#56616f" stroke-width="4" />
-                <path d="M157 146 h14 M164 139 v14" stroke="#56616f" stroke-width="3.6" stroke-linecap="round" />
-                <circle cx="460" cy="146" r="11" fill="#cfd6de" stroke="#56616f" stroke-width="4" />
-                <path d="M453 146 h14 M460 139 v14" stroke="#56616f" stroke-width="3.6" stroke-linecap="round" />
-                <circle cx="164" cy="358" r="11" fill="#cfd6de" stroke="#56616f" stroke-width="4" />
-                <path d="M157 358 h14 M164 351 v14" stroke="#56616f" stroke-width="3.6" stroke-linecap="round" />
-                <circle cx="460" cy="358" r="11" fill="#cfd6de" stroke="#56616f" stroke-width="4" />
-                <path d="M453 358 h14 M460 351 v14" stroke="#56616f" stroke-width="3.6" stroke-linecap="round" />
+                <rect x="430" y="200" width="330" height="306" rx="26" fill="url(#mtPink)" stroke="#6a7481" stroke-width="4" />
+                <circle cx="452" cy="222" r="10" fill="#cfd6de" stroke="#56616f" stroke-width="3.6" />
+                <path d="M 446 222 h 12 M 452 216 v 12" stroke="#56616f" stroke-width="3.2" stroke-linecap="round" />
+                <circle cx="738" cy="222" r="10" fill="#cfd6de" stroke="#56616f" stroke-width="3.6" />
+                <path d="M 732 222 h 12 M 738 216 v 12" stroke="#56616f" stroke-width="3.2" stroke-linecap="round" />
 
                 <!-- 三条小横线 -->
                 <g stroke="#9aa3ae" stroke-width="4" stroke-linecap="round">
-                  <line x1="178" y1="164" x2="200" y2="164" />
-                  <line x1="178" y1="174" x2="194" y2="174" />
-                  <line x1="178" y1="184" x2="206" y2="184" />
+                  <line x1="462" y1="244" x2="486" y2="244" />
+                  <line x1="462" y1="254" x2="480" y2="254" />
+                  <line x1="462" y1="264" x2="492" y2="264" />
                 </g>
 
                 <!-- 仪表盘 -->
                 <g>
-                  <circle cx="292" cy="200" r="34" fill="#ffffff" stroke="#7e8895" stroke-width="4" />
-                  <circle cx="292" cy="200" r="26" fill="none" stroke="#e2e7ed" stroke-width="3" />
+                  <circle cx="534" cy="264" r="35" fill="#ffffff" stroke="#7e8895" stroke-width="4" />
+                  <circle cx="534" cy="264" r="26" fill="none" stroke="#e2e7ed" stroke-width="3" />
                   <g stroke="#8b95a1" stroke-width="3" stroke-linecap="round">
-                    <line x1="292" y1="171" x2="292" y2="178" />
-                    <line x1="316" y1="181" x2="311" y2="186" />
-                    <line x1="322" y1="200" x2="315" y2="200" />
-                    <line x1="268" y1="181" x2="273" y2="186" />
-                    <line x1="262" y1="200" x2="269" y2="200" />
+                    <line x1="534" y1="235" x2="534" y2="242" />
+                    <line x1="558" y1="245" x2="553" y2="250" />
+                    <line x1="564" y1="264" x2="557" y2="264" />
+                    <line x1="510" y1="245" x2="515" y2="250" />
+                    <line x1="504" y1="264" x2="511" y2="264" />
                   </g>
-                  <line class="gauge-needle" x1="292" y1="200" x2="292" y2="180" stroke="#333b46" stroke-width="4.5" stroke-linecap="round" />
-                  <circle cx="292" cy="200" r="6" fill="#333b46" />
+                  <line class="gauge-needle" x1="534" y1="264" x2="534" y2="244" stroke="#333b46" stroke-width="4.5" stroke-linecap="round" />
+                  <circle cx="534" cy="264" r="6" fill="#333b46" />
                 </g>
 
-                <!-- 齿轮 -->
-                <g transform="translate(406 192)">
+                <!-- 青绿大齿轮 + 黄色小齿轮 -->
+                <g transform="translate(654 250)">
                   <g class="gear-big">
-                    <circle r="31" fill="url(#mtTeal)" stroke="#3a7b74" stroke-width="4" />
+                    <circle r="34" fill="url(#mtTeal)" stroke="#3a7b74" stroke-width="4" />
                     <g fill="url(#mtTeal)" stroke="#3a7b74" stroke-width="3">
-                      <rect x="-7" y="-43" width="14" height="20" rx="5" />
-                      <rect x="-7" y="23" width="14" height="20" rx="5" />
-                      <rect x="-43" y="-7" width="20" height="14" rx="5" />
-                      <rect x="23" y="-7" width="20" height="14" rx="5" />
-                      <rect x="-7" y="-43" width="14" height="20" rx="5" transform="rotate(45)" />
-                      <rect x="-7" y="23" width="14" height="20" rx="5" transform="rotate(45)" />
-                      <rect x="-43" y="-7" width="20" height="14" rx="5" transform="rotate(45)" />
-                      <rect x="23" y="-7" width="20" height="14" rx="5" transform="rotate(45)" />
+                      <rect x="-7" y="-47" width="14" height="20" rx="5" />
+                      <rect x="-7" y="27" width="14" height="20" rx="5" />
+                      <rect x="-47" y="-7" width="20" height="14" rx="5" />
+                      <rect x="27" y="-7" width="20" height="14" rx="5" />
+                      <rect x="-7" y="-47" width="14" height="20" rx="5" transform="rotate(45)" />
+                      <rect x="-7" y="27" width="14" height="20" rx="5" transform="rotate(45)" />
+                      <rect x="-47" y="-7" width="20" height="14" rx="5" transform="rotate(45)" />
+                      <rect x="27" y="-7" width="20" height="14" rx="5" transform="rotate(45)" />
                     </g>
-                    <circle r="11" fill="#dffaf4" stroke="#3a7b74" stroke-width="4" />
+                    <circle r="12" fill="#dffaf4" stroke="#3a7b74" stroke-width="4" />
                   </g>
                 </g>
-                <g transform="translate(458 210)">
+                <g transform="translate(712 276)">
                   <g class="gear-small">
-                    <circle r="17" fill="url(#mtYellow)" stroke="#b47d1a" stroke-width="3.5" />
+                    <circle r="19" fill="url(#mtYellow)" stroke="#b47d1a" stroke-width="3.5" />
                     <g fill="url(#mtYellow)" stroke="#b47d1a" stroke-width="3">
-                      <rect x="-5" y="-27" width="10" height="14" rx="4" />
-                      <rect x="-5" y="13" width="10" height="14" rx="4" />
-                      <rect x="-27" y="-5" width="14" height="10" rx="4" />
-                      <rect x="13" y="-5" width="14" height="10" rx="4" />
-                      <rect x="-5" y="-27" width="10" height="14" rx="4" transform="rotate(45)" />
-                      <rect x="-5" y="13" width="10" height="14" rx="4" transform="rotate(45)" />
-                      <rect x="-27" y="-5" width="14" height="10" rx="4" transform="rotate(45)" />
-                      <rect x="13" y="-5" width="14" height="10" rx="4" transform="rotate(45)" />
+                      <rect x="-5" y="-30" width="10" height="14" rx="4" />
+                      <rect x="-5" y="16" width="10" height="14" rx="4" />
+                      <rect x="-30" y="-5" width="14" height="10" rx="4" />
+                      <rect x="16" y="-5" width="14" height="10" rx="4" />
+                      <rect x="-5" y="-30" width="10" height="14" rx="4" transform="rotate(45)" />
+                      <rect x="-5" y="16" width="10" height="14" rx="4" transform="rotate(45)" />
+                      <rect x="-30" y="-5" width="14" height="10" rx="4" transform="rotate(45)" />
+                      <rect x="16" y="-5" width="14" height="10" rx="4" transform="rotate(45)" />
                     </g>
-                    <circle r="6" fill="#fff6cf" stroke="#b47d1a" stroke-width="3" />
+                    <circle r="6.5" fill="#fff6cf" stroke="#b47d1a" stroke-width="3" />
                   </g>
                 </g>
 
                 <!-- 橙黄散热竖条 -->
                 <g>
-                  <rect x="340" y="238" width="118" height="66" rx="14" fill="rgba(255,214,110,.35)" />
+                  <rect x="628" y="310" width="124" height="68" rx="14" fill="rgba(255,214,110,.35)" />
                   <g fill="url(#mtOrange)">
-                    <rect x="350" y="246" width="7" height="50" rx="3.5" />
-                    <rect x="362" y="246" width="7" height="50" rx="3.5" />
-                    <rect x="374" y="246" width="7" height="50" rx="3.5" />
-                    <rect x="386" y="246" width="7" height="50" rx="3.5" />
-                    <rect x="398" y="246" width="7" height="50" rx="3.5" />
-                    <rect x="410" y="246" width="7" height="50" rx="3.5" />
-                    <rect x="422" y="246" width="7" height="50" rx="3.5" />
-                    <rect x="434" y="246" width="7" height="50" rx="3.5" />
-                    <rect x="446" y="246" width="7" height="50" rx="3.5" />
+                    <rect x="638" y="318" width="7" height="52" rx="3.5" />
+                    <rect x="650" y="318" width="7" height="52" rx="3.5" />
+                    <rect x="662" y="318" width="7" height="52" rx="3.5" />
+                    <rect x="674" y="318" width="7" height="52" rx="3.5" />
+                    <rect x="686" y="318" width="7" height="52" rx="3.5" />
+                    <rect x="698" y="318" width="7" height="52" rx="3.5" />
+                    <rect x="710" y="318" width="7" height="52" rx="3.5" />
+                    <rect x="722" y="318" width="7" height="52" rx="3.5" />
+                    <rect x="734" y="318" width="7" height="52" rx="3.5" />
                   </g>
                 </g>
 
-                <!-- 粉色点阵区 -->
+                <!-- 粉色点阵区 + 橙竖条 -->
                 <g>
-                  <rect x="170" y="278" width="176" height="82" rx="18" fill="#ffd3e2" stroke="#ffffff" stroke-width="5" />
-                  <rect x="173" y="281" width="170" height="76" rx="15" fill="none" stroke="#e6a6bd" stroke-width="2" />
+                  <rect x="448" y="322" width="172" height="124" rx="18" fill="#ffd3e2" stroke="#ffffff" stroke-width="5" />
+                  <rect x="451" y="325" width="166" height="118" rx="15" fill="none" stroke="#e6a6bd" stroke-width="2" />
                   <g fill="#e05a8a">
                     <template v-for="row in 5" :key="`row${row}`">
-                      <circle v-for="col in 9" :key="`c${row}-${col}`" :cx="186 + (col - 1) * 18" :cy="292 + (row - 1) * 14" r="3.6" />
+                      <circle v-for="col in 9" :key="`c${row}-${col}`" :cx="466 + (col - 1) * 18" :cy="340 + (row - 1) * 21" r="4" />
                     </template>
                   </g>
                 </g>
-                <rect x="356" y="284" width="17" height="70" rx="8.5" fill="url(#mtOrange)" stroke="#fff" stroke-width="3.5" />
-                <rect x="360" y="290" width="4" height="28" rx="2" fill="rgba(255,255,255,.6)" />
+                <rect x="630" y="330" width="18" height="114" rx="9" fill="url(#mtOrange)" stroke="#fff" stroke-width="3.5" />
+                <rect x="634" y="338" width="4" height="42" rx="2" fill="rgba(255,255,255,.6)" />
 
                 <!-- 下沿白条：当前奖项名 -->
-                <rect x="150" y="372" width="324" height="34" rx="16" fill="#ffffff" stroke="#c6ced8" stroke-width="2.5" />
-                <text x="312" y="396" text-anchor="middle" class="svg-prize-text">{{ selectedPrize?.name || '幸运奖' }}</text>
-              </g>
+                <rect x="430" y="458" width="330" height="46" rx="16" fill="#ffffff" stroke="#c6ced8" stroke-width="2.5" />
+                <text x="595" y="489" text-anchor="middle" class="svg-prize-text">{{ selectedPrize?.name || '幸运奖' }}</text>
 
-              <!-- 右端玫粉竖条 + 橙方钮 + 刷新钮 -->
-              <g>
-                <rect x="660" y="142" width="28" height="216" rx="12" fill="url(#mtRose)" stroke="#c62d66" stroke-width="3" />
-                <rect x="666" y="150" width="7" height="120" rx="3.5" fill="rgba(255,255,255,.35)" />
-                <rect x="663" y="196" width="22" height="22" rx="5" fill="url(#mtOrange)" stroke="#fff" stroke-width="3" />
-                <rect x="663" y="230" width="22" height="22" rx="5" fill="url(#mtOrange)" stroke="#fff" stroke-width="3" />
-                <circle cx="674" cy="398" r="23" fill="#ffffff" stroke="#56616f" stroke-width="4" />
-                <path d="M674 385 a13 13 0 1 1 -11 6" fill="none" stroke="#56616f" stroke-width="4.5" stroke-linecap="round" />
-                <path d="M663 381 l4 10 l10 -3" fill="none" stroke="#56616f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
-              </g>
+                <!-- 滚轮窗银色底座 -->
+                <rect x="772" y="190" width="220" height="342" rx="24" fill="#e7ecf2" stroke="#9aa3ae" stroke-width="3" />
 
-              <!-- 下机身模块 -->
-              <g filter="url(#mtShadow)">
-                <rect x="268" y="444" width="438" height="156" rx="30" fill="url(#mtMetal)" stroke="#56616f" stroke-width="5" />
-                <rect x="280" y="452" width="414" height="14" rx="7" fill="rgba(255,255,255,.8)" />
-                <circle cx="292" cy="468" r="10" fill="#cfd6de" stroke="#56616f" stroke-width="3.5" />
-                <path d="M286 468 h12 M292 462 v12" stroke="#56616f" stroke-width="3" stroke-linecap="round" />
-                <circle cx="680" cy="468" r="10" fill="#cfd6de" stroke="#56616f" stroke-width="3.5" />
-                <path d="M674 468 h12 M680 462 v12" stroke="#56616f" stroke-width="3" stroke-linecap="round" />
-
-                <!-- 橙色长条按钮 -->
-                <rect x="312" y="478" width="162" height="50" rx="24" fill="url(#mtOrange)" stroke="#ffffff" stroke-width="4.5" />
-                <rect x="328" y="486" width="130" height="9" rx="4.5" fill="rgba(255,255,255,.72)" />
-
-                <!-- 三根短橙竖线 -->
+                <!-- 下腹连通面板：橙色长按钮 + 三竖线 + 粉圆钮 + 灯点排 + 滑槽 -->
+                <rect x="562" y="558" width="420" height="88" rx="24" fill="url(#mtMetal)" stroke="#7e8895" stroke-width="3.5" />
+                <rect x="578" y="572" width="160" height="40" rx="20" fill="url(#mtOrange)" stroke="#ffffff" stroke-width="4" />
+                <rect x="594" y="579" width="128" height="8" rx="4" fill="rgba(255,255,255,.72)" />
                 <g fill="url(#mtOrange)">
-                  <rect x="488" y="484" width="7" height="38" rx="3.5" />
-                  <rect x="502" y="484" width="7" height="38" rx="3.5" />
-                  <rect x="516" y="484" width="7" height="38" rx="3.5" />
+                  <rect x="752" y="574" width="7" height="36" rx="3.5" />
+                  <rect x="766" y="574" width="7" height="36" rx="3.5" />
+                  <rect x="780" y="574" width="7" height="36" rx="3.5" />
                 </g>
-
-                <!-- 粉色圆钮 -->
-                <circle cx="572" cy="504" r="24" fill="url(#mtRose)" stroke="#ffffff" stroke-width="4.5" />
-                <circle cx="565" cy="497" r="7" fill="rgba(255,255,255,.55)" />
-
-                <!-- 底部滑槽 + 青绿滑块 -->
-                <rect x="422" y="546" width="188" height="22" rx="11" fill="#d8dee6" stroke="#ffffff" stroke-width="3.5" />
-                <rect x="452" y="544" width="64" height="26" rx="11" fill="url(#mtTeal)" stroke="#ffffff" stroke-width="3.5" />
-                <rect x="462" y="549" width="24" height="5" rx="2.5" fill="rgba(255,255,255,.6)" />
-
-                <!-- 黄色小灯点 -->
+                <circle cx="836" cy="592" r="19" fill="url(#mtRose)" stroke="#ffffff" stroke-width="4" />
+                <circle cx="830" cy="586" r="6" fill="rgba(255,255,255,.55)" />
                 <g class="leds">
-                  <circle cx="348" cy="556" r="6.5" fill="#ffd166" stroke="#e8a400" stroke-width="2.5" />
-                  <circle cx="368" cy="556" r="6.5" fill="#ffd166" stroke="#e8a400" stroke-width="2.5" />
-                  <circle cx="388" cy="556" r="6.5" fill="#ffd166" stroke="#e8a400" stroke-width="2.5" />
-                  <circle cx="408" cy="556" r="6.5" fill="#e3e8ee" stroke="#b8c1cc" stroke-width="2.5" />
+                  <circle cx="880" cy="592" r="6" fill="#ffd166" stroke="#e8a400" stroke-width="2.5" />
+                  <circle cx="898" cy="592" r="6" fill="#ffd166" stroke="#e8a400" stroke-width="2.5" />
+                  <circle cx="916" cy="592" r="6" fill="#ffd166" stroke="#e8a400" stroke-width="2.5" />
+                  <circle cx="934" cy="592" r="6" fill="#e3e8ee" stroke="#b8c1cc" stroke-width="2.5" />
+                </g>
+                <rect x="578" y="620" width="230" height="17" rx="8.5" fill="#d8dee6" stroke="#ffffff" stroke-width="3" />
+                <rect x="608" y="618" width="58" height="21" rx="9" fill="url(#mtTeal)" stroke="#ffffff" stroke-width="3" />
+                <g fill="#9aa4b0">
+                  <rect x="828" y="620" width="5.5" height="18" rx="2.75" />
+                  <rect x="838" y="620" width="5.5" height="18" rx="2.75" />
+                  <rect x="848" y="620" width="5.5" height="18" rx="2.75" />
+                  <rect x="858" y="620" width="5.5" height="18" rx="2.75" />
                 </g>
 
-                <!-- 左下散热条 -->
-                <g fill="#9aa4b0">
-                  <rect x="294" y="536" width="5.5" height="48" rx="2.75" />
-                  <rect x="304" y="536" width="5.5" height="48" rx="2.75" />
-                  <rect x="314" y="536" width="5.5" height="48" rx="2.75" />
-                  <rect x="324" y="536" width="5.5" height="48" rx="2.75" />
-                  <rect x="334" y="536" width="5.5" height="48" rx="2.75" />
-                </g>
+                <!-- 右端玫粉竖条 + 橙方钮 + 白色刷新钮 -->
+                <rect x="994" y="204" width="28" height="252" rx="12" fill="url(#mtRose)" stroke="#c62d66" stroke-width="3" />
+                <rect x="1000" y="212" width="7" height="140" rx="3.5" fill="rgba(255,255,255,.35)" />
+                <rect x="997" y="252" width="22" height="22" rx="5" fill="url(#mtOrange)" stroke="#fff" stroke-width="3" />
+                <rect x="997" y="288" width="22" height="22" rx="5" fill="url(#mtOrange)" stroke="#fff" stroke-width="3" />
+                <circle cx="1002" cy="518" r="23" fill="#ffffff" stroke="#56616f" stroke-width="4" />
+                <path d="M 1002 505 a 13 13 0 1 1 -11 6" fill="none" stroke="#56616f" stroke-width="4.5" stroke-linecap="round" />
+                <path d="M 991 501 l 4 10 l 10 -3" fill="none" stroke="#56616f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
               </g>
 
-              <!-- 橙色弯钩扳机 -->
-              <path d="M664 560 q-46 10 -52 42" fill="none" stroke="#56616f" stroke-width="7" stroke-linecap="round" />
-              <path d="M664 556 q-42 10 -48 38" fill="none" stroke="url(#mtOrange)" stroke-width="14" stroke-linecap="round" />
-              <circle cx="664" cy="556" r="10" fill="url(#mtOrange)" stroke="#56616f" stroke-width="3.5" />
+              <!-- 橙色弯钩扳机 + 扳机护圈（机身右下腹，握把前方） -->
+              <path d="M 676 640 Q 668 772 752 778 Q 836 772 832 638" fill="none" stroke="#56616f" stroke-width="20" stroke-linecap="round" />
+              <path d="M 782 646 Q 778 706 730 738 Q 764 744 800 704 Q 814 678 810 648 Z" fill="url(#mtOrange)" stroke="#56616f" stroke-width="6" stroke-linejoin="round" />
+              <circle cx="790" cy="646" r="12" fill="url(#mtOrange)" stroke="#56616f" stroke-width="5" />
 
               <!-- 装饰星星/圆点 -->
               <g fill="#ffd166" opacity="0.9">
-                <path d="M846 120 l6 13 14 2 -10 10 2 14 -12 -7 -12 7 2 -14 -10 -10 14 -2 z" />
-                <path d="M56 92 l5 10 11 1 -8 8 2 11 -10 -5 -10 5 2 -11 -8 -8 11 -1 z" opacity="0.85" />
-                <circle cx="178" cy="66" r="7" fill="#ff9f43" opacity="0.75" />
-                <circle cx="820" cy="214" r="8" fill="#63e0cf" opacity="0.8" />
-                <circle cx="238" cy="142" r="5" fill="#ff8fb4" opacity="0.8" />
+                <path d="M 1136 148 l 6 13 14 2 -10 10 2 14 -12 -7 -12 7 2 -14 -10 -10 14 -2 z" />
+                <path d="M 36 122 l 5 10 11 1 -8 8 2 11 -10 -5 -10 5 2 -11 -8 -8 11 -1 z" opacity="0.85" />
+                <circle cx="196" cy="86" r="7" fill="#ff9f43" opacity="0.75" />
+                <circle cx="1094" cy="236" r="8" fill="#63e0cf" opacity="0.8" />
+                <circle cx="232" cy="252" r="5" fill="#ff8fb4" opacity="0.8" />
               </g>
             </svg>
 
@@ -943,9 +929,9 @@ function dismissCard() {
 
 /* ============ 右侧礼花炮机器 ============ */
 .machine-wrap { position: relative; width: min(1080px, 100%); flex: none; }
-.machine { position: relative; width: 100%; aspect-ratio: 900 / 620; user-select: none; }
+.machine { position: relative; width: 100%; aspect-ratio: 1200 / 860; user-select: none; }
 .cannon-svg { width: 100%; height: 100%; display: block; overflow: visible; }
-.svg-prize-text { font-size: 20px; font-weight: 800; fill: #5b6673; letter-spacing: 0.06em; }
+.svg-prize-text { font-size: 22px; font-weight: 800; fill: #5b6673; letter-spacing: 0.06em; }
 
 .gear-big, .gear-small { transform-box: fill-box; transform-origin: center; }
 .machine.spinning .gear-big { animation: spin 1.1s linear infinite; }
@@ -964,7 +950,7 @@ function dismissCard() {
 
 /* 胶片滚轮窗（叠加在 SVG 的右窗位） */
 .film-window {
-  position: absolute; left: 54.4%; top: 22.4%; width: 18.2%; height: 42.6%;
+  position: absolute; left: 64.6%; top: 22.9%; width: 16.8%; height: 35.6%;
   border-radius: 16px; overflow: hidden; background: #23272e;
   border: 3px solid #55606d; box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.7);
   display: flex; box-sizing: border-box;
@@ -1006,13 +992,13 @@ function dismissCard() {
   animation: suckFly 1.15s cubic-bezier(0.45, 0.05, 0.75, 0.55) var(--delay) forwards;
 }
 @keyframes suckFly {
-  0% { transform: translate(-360px, 30px) rotate(-8deg) scale(0.95); opacity: 0; }
+  0% { transform: translate(-420px, 34px) rotate(-8deg) scale(0.95); opacity: 0; }
   18% { opacity: 1; }
   70% { opacity: 1; }
-  100% { transform: translate(36px, -8px) rotate(var(--tilt)) scale(0.42); opacity: 0.08; }
+  100% { transform: translate(58px, -6px) rotate(var(--tilt)) scale(0.42); opacity: 0.08; }
 }
 .suction-glow {
-  position: absolute; left: 12%; top: 42%; width: 13%; height: 16%; border-radius: 50%;
+  position: absolute; left: 4%; top: 39%; width: 12%; height: 17%; border-radius: 50%;
   background: radial-gradient(circle, rgba(255, 255, 255, 0.85), rgba(255, 150, 190, 0.45) 55%, transparent 75%);
   animation: pulseGlow 0.45s ease-in-out infinite alternate;
 }
