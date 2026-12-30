@@ -2,13 +2,13 @@
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
-  Delete, Edit, MagicStick, Plus, Present, Refresh, Tickets, Trophy,
+  Delete, Edit, MagicStick, Plus, Present, Refresh, Star, Tickets, Trophy,
 } from '@element-plus/icons-vue'
 import { HONGBAO_STATE_LABEL, TYPE_LABEL, api, fmtDateTime } from '../api.js'
 import EventFormDialog from '../components/EventFormDialog.vue'
 
 /* 活动列表（全部/按类型筛选）+ 醒目快捷创建区：
-   刮刮乐 / 大转盘 / 红包雨 / 滚动抽奖点卡即建（类型决定玩法页，四类型同属本系统）。 */
+   刮刮乐 / 大转盘 / 红包雨 / 滚动抽奖 / 礼花炮点卡即建（类型决定玩法页，五类型同属本系统）。 */
 const props = defineProps({ typeFilter: { type: String, default: '' } })
 const emit = defineEmits(['open-event', 'unauthorized'])
 
@@ -35,9 +35,13 @@ const QUICK_TYPES = [
     type: 'roll', icon: MagicStick, tone: 'orange',
     desc: '滚动摇号抽名单，导入或扫码加入后大屏开抽',
   },
+  {
+    type: 'confetti', icon: Star, tone: 'purple',
+    desc: '现场开炮定格中奖，支持临时加奖、退回奖池与缺席弃权',
+  },
 ]
-const TYPE_ICON = { scratch: Tickets, wheel: Refresh, hongbao: Present, roll: MagicStick }
-const TYPE_TONE = { scratch: 'pink', wheel: 'blue', hongbao: 'red', roll: 'orange' }
+const TYPE_ICON = { scratch: Tickets, wheel: Refresh, hongbao: Present, roll: MagicStick, confetti: Star }
+const TYPE_TONE = { scratch: 'pink', wheel: 'blue', hongbao: 'red', roll: 'orange', confetti: 'purple' }
 
 const filtered = computed(() =>
   props.typeFilter
@@ -233,6 +237,7 @@ async function toggleStatus(ev) {
 .quick-icon.blue { background: #e3efff; color: #2f7bff; }
 .quick-icon.red { background: #ffe3e0; color: #d92d20; }
 .quick-icon.orange { background: #fff0dd; color: #e8890c; }
+.quick-icon.purple { background: #f0e7ff; color: #7c3aed; }
 .quick-name {
   display: inline-flex; align-items: center; gap: 6px;
   font-size: 17px; font-weight: 700; color: #1d2b3a; white-space: nowrap;
@@ -262,6 +267,7 @@ async function toggleStatus(ev) {
 .event-icon.blue { background: #e3efff; color: #2f7bff; }
 .event-icon.red { background: #ffe3e0; color: #d92d20; }
 .event-icon.orange { background: #fff0dd; color: #e8890c; }
+.event-icon.purple { background: #f0e7ff; color: #7c3aed; }
 .event-titles { flex: 1; min-width: 0; }
 .event-name { font-size: 16px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .event-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }

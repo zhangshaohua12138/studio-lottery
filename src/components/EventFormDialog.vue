@@ -99,9 +99,10 @@ async function save() {
           <el-radio value="wheel">大转盘</el-radio>
           <el-radio value="hongbao">红包雨</el-radio>
           <el-radio value="roll">滚动抽奖（摇号）</el-radio>
+          <el-radio value="confetti">礼花炮</el-radio>
         </el-radio-group>
         <div class="field-note">
-          类型决定玩法页，四种玩法同属现场抽奖。
+          类型决定玩法页，五种玩法同属现场抽奖。
           <template v-if="isLegacy && !typeChanged">本场是存量活动，保留三种玩法；改类型并保存后将只显示所选玩法。</template>
           <template v-else-if="isLegacy && typeChanged">保存后本场将只显示「{{ TYPE_LABEL[form.type] }}」玩法，名单/奖品/记录不丢。</template>
         </div>
@@ -161,7 +162,7 @@ async function save() {
           <el-radio value="closed">关闭</el-radio>
         </el-radio-group>
       </el-form-item>
-      <el-form-item v-if="form.type === 'roll' || isLegacy" label="允许重复中奖">
+      <el-form-item v-if="form.type === 'roll' || form.type === 'confetti' || isLegacy" label="允许重复中奖">
         <el-switch v-model="form.allowRepeat" />
         <span class="hint">关：中奖者自动移出摇号奖池</span>
       </el-form-item>

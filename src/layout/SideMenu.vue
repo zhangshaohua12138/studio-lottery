@@ -1,10 +1,10 @@
 <script setup>
 import {
-  Calendar, DataBoard, List, MagicStick, Present, Refresh, Tickets, UserFilled,
+  Calendar, DataBoard, List, MagicStick, Present, Refresh, Star, Tickets, UserFilled,
 } from '@element-plus/icons-vue'
 
-/* 左菜单按类型：抽奖活动（全部）+ 刮刮乐 / 大转盘 / 红包雨 / 滚动抽奖四个类型入口，
-   四类型同属现场抽奖系统。点开活动后下方出现活动内子菜单：
+/* 左菜单按类型：抽奖活动（全部）+ 刮刮乐 / 大转盘 / 红包雨 / 滚动抽奖 / 礼花炮五个类型入口，
+   五类型同属现场抽奖系统。点开活动后下方出现活动内子菜单：
    概览 / 名单 / 奖品（红包雨为红包设置）/ 开始（红包雨为控制台）/ 记录。 */
 defineProps({
   active: { type: String, required: true },
@@ -45,6 +45,10 @@ const emit = defineEmits(['select'])
         <el-icon><MagicStick /></el-icon>
         <template #title>滚动抽奖（摇号）</template>
       </el-menu-item>
+      <el-menu-item index="type:confetti">
+        <el-icon><Star /></el-icon>
+        <template #title>礼花炮</template>
+      </el-menu-item>
 
       <template v-if="eventId">
         <div v-if="!collapsed" class="menu-group-label">{{ eventName || '当前活动' }}</div>
@@ -73,7 +77,7 @@ const emit = defineEmits(['select'])
     <p v-if="!collapsed" class="menu-hint">
       {{ eventId
         ? '玩法由活动类型决定；大屏与手机参与链接在「活动概览」里。'
-        : '点类型看该类活动并可快捷新建，四种玩法同属现场抽奖。' }}
+        : '点类型看该类活动并可快捷新建，五种玩法同属现场抽奖。' }}
     </p>
   </div>
 </template>

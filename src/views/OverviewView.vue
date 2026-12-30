@@ -19,6 +19,7 @@ const scratchLink = computed(() => (event.value ? scratchUrl(event.value.token) 
 const joinLink = computed(() => (event.value ? joinUrl(event.value.token) : ''))
 const hongbaoLink = computed(() => (event.value ? hongbaoUrl(event.value.token) : ''))
 const isHongbao = computed(() => event.value?.type === 'hongbao')
+const isConfetti = computed(() => event.value?.type === 'confetti')
 /* 手机链接按类型：刮刮乐给刮卡码，红包雨给抢包码，滚动/转盘给扫码加入码，存量三玩法都给 */
 const showScratchQr = computed(() =>
   event.value && (event.value.type === 'scratch' || event.value.legacy))
@@ -31,7 +32,7 @@ const settingSummary = computed(() => {
     `${TYPE_LABEL[ev.type] || ev.type}${ev.legacy ? '（存量 · 三玩法）' : ''}`,
     ev.collectInfo ? '收集信息（姓名+手机号）' : '免填参与（设备防重复）',
   ]
-  if (ev.type === 'roll' || ev.legacy) {
+  if (ev.type === 'roll' || ev.type === 'confetti' || ev.legacy) {
     parts.push(ev.allowRepeat ? '允许重复中奖' : '中奖者移出奖池')
   }
   if (ev.type === 'scratch' || ev.legacy) {
@@ -202,10 +203,10 @@ function onSaved(ev) {
           <template #header><span class="sec-title">手机扫码加入（参与名单）</span></template>
           <p class="muted small card-tip">
             <template v-if="event.collectInfo">
-              参会者扫码填姓名+手机号加入名单（查重），{{ event.type === 'wheel' ? '加入后可手机自助转盘，也可现场代转' : '大屏滚动摇号从名单中抽' }}。
+              参会者扫码填姓名+手机号加入名单（查重），{{ event.type === 'wheel' ? '加入后可手机自助转盘，也可现场代转' : event.type === 'confetti' ? '大屏礼花炮开炮从名单中抽' : '大屏滚动摇号从名单中抽' }}。
             </template>
             <template v-else>
-              参会者扫码免填加入名单，按设备防重复，名单显示「匿名·设备编号」，{{ event.type === 'wheel' ? '加入后可手机自助转盘' : '大屏滚动摇号抽中编号核对领奖' }}。
+              参会者扫码免填加入名单，按设备防重复，名单显示「匿名·设备编号」，{{ event.type === 'wheel' ? '加入后可手机自助转盘' : event.type === 'confetti' ? '大屏礼花炮开炮从名单中抽' : '大屏滚动摇号抽中编号核对领奖' }}。
             </template>
           </p>
           <QrCard :url="joinLink" :title="`${event.name} 扫码加入`" subtitle="请用手机扫码加入抽奖名单" />
@@ -247,10 +248,10 @@ function onSaved(ev) {
         </template>
         <el-empty v-if="!prizes.length" description="还没有奖品，先去「奖品设置」添加" :image-size="70" />
         <el-table v-else :data="prizes" stripe>
-          <el-table-column prop="level" label="等级" width="110">
+          <el-table-column prop="level" :label="isConfetti ? '档位' : '等级'" width="110">
             <template #default="{ row }">{{ row.level || '—' }}</template>
           </el-table-column>
-          <el-table-column prop="name" label="奖品" min-width="160" />
+          <el-table-column prop="name" :label="isConfetti ? '奖品' : '奖品'" min-width="160" />
           <el-table-column label="类型" width="110">
             <template #default="{ row }">
               <el-tag v-if="row.kind === 'thanks'" type="info" round>谢谢参与</el-tag>

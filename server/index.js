@@ -2,7 +2,9 @@
 /**
  * 现场抽奖后端 —— Node 原生 http，零第三方依赖。
  * 活动按类型分：刮刮乐（scratch）/ 大转盘（wheel）/ 红包雨（hongbao）/
- * 滚动抽奖摇号（roll），类型决定玩法页，四类型同属本系统。
+ * 滚动抽奖摇号（roll）/ 礼花炮（confetti），类型决定玩法页，五类型同属本系统。
+ * 礼花炮：服务端先定中奖人与奖项并落记录，再播开炮动画；支持临时加奖、
+ * 退回奖池（记录作废、名额恢复、人回池）、缺席弃权（记录弃权、名额恢复、人不再抽中）。
  * 红包雨：红包池预生成、服务端同步出池判定（防超发/同包防重/每人上限/
  * 200ms 限速），到时或抢完自动结束；重置保留活动/二维码/名单，只清记录恢复池。
  * 存量活动（无 type 字段）按已有中奖/刮卡记录推断类型并保留三种玩法，不丢数据。
@@ -56,7 +58,7 @@ function emptyDb() {
   return { version: 1, events: [] }
 }
 
-const EVENT_TYPES = ['scratch', 'wheel', 'hongbao', 'roll']
+const EVENT_TYPES = ['scratch', 'wheel', 'hongbao', 'roll', 'confetti']
 
 /** 存量活动归类：按已有玩法痕迹推断类型（刮卡票据/中奖记录的 mode）。
  *  只有一种玩法痕迹就归那类；混合或无痕迹默认滚动抽奖，且保留三玩法（legacy）。 */
@@ -100,6 +102,7 @@ function normalizeEvent(ev) {
   ev.winners = Array.isArray(ev.winners) ? ev.winners : []
   ev.scratchTickets = Array.isArray(ev.scratchTickets) ? ev.scratchTickets : []
   ev.wheelSpins = Array.isArray(ev.wheelSpins) ? ev.wheelSpins : []
+  ev.confettiLogs = Array.isArray(ev.confettiLogs) ? ev.confettiLogs : []
   if (typeof ev.allowRepeat !== 'boolean') ev.allowRepeat = false
   // 存量活动默认收集信息=开（与原行为一致：填姓名/手机号参与）
   if (typeof ev.collectInfo !== 'boolean') ev.collectInfo = true
@@ -140,9 +143,12 @@ function normalizeEvent(ev) {
     if (!p.source) p.source = 'import'
     if (typeof p.deviceCode !== 'string') p.deviceCode = ''
     if (typeof p.deviceHash !== 'string') p.deviceHash = ''
+    if (typeof p.code !== 'string') p.code = ''
   }
   for (const w of ev.winners) {
     if (typeof w.deviceCode !== 'string') w.deviceCode = ''
+    if (typeof w.code !== 'string') w.code = ''
+    if (w.mode === 'confetti' && !w.status) w.status = 'active'
   }
   return ev
 }
@@ -423,8 +429,9 @@ function securityHeaders(res) {
 
 /* ------------------------------------------------------------------ 领域逻辑 */
 
-const MODE_LABEL = { roll: '滚动抽奖', wheel: '大转盘', scratch: '刮刮乐', hongbao: '红包雨' }
-const TYPE_LABEL = { scratch: '刮刮乐', wheel: '大转盘', hongbao: '红包雨', roll: '滚动抽奖' }
+const MODE_LABEL = { roll: '滚动抽奖', wheel: '大转盘', scratch: '刮刮乐', hongbao: '红包雨', confetti: '礼花炮' }
+const TYPE_LABEL = { scratch: '刮刮乐', wheel: '大转盘', hongbao: '红包雨', roll: '滚动抽奖', confetti: '礼花炮' }
+const CONFETTI_STATUS_LABEL = { active: '有效', returned: '已退回（作废）', absent: '缺席弃权' }
 
 /* ---- 设备标识（收集信息关时免填参与）----
  * 前端 localStorage 生成随机设备ID随请求上送；服务端只存 sha256 哈希做防重/限次，
@@ -447,8 +454,12 @@ function participantView(p) {
   return rest
 }
 
+/** 有效中奖记录：礼花炮的退回/弃权记录不计名额；其他玩法记录没有 status 视为有效。 */
+function isActiveWinner(w) {
+  return !w.status || w.status === 'active'
+}
 function prizeWonCount(ev, prizeId) {
-  return ev.winners.filter((w) => w.prizeId === prizeId).length
+  return ev.winners.filter((w) => w.prizeId === prizeId && isActiveWinner(w)).length
 }
 function prizeView(ev, p) {
   const won = prizeWonCount(ev, p.id)
@@ -490,7 +501,7 @@ function eventStats(ev) {
     participantCount: ev.participants.length,
     prizeCount: realPrizes.length,
     prizeTotal: realPrizes.reduce((s, p) => s + p.quantity, 0),
-    winnerCount: ev.winners.length,
+    winnerCount: ev.winners.filter(isActiveWinner).length,
     remainingPrize: realPrizes.reduce(
       (s, p) => s + Math.max(0, p.quantity - prizeWonCount(ev, p.id)), 0),
     scratchCount: ev.scratchTickets.length,
@@ -535,13 +546,15 @@ function screenEvent(ev) {
     scratchLimit: ev.scratchLimit,
     prizes: prizeStats(ev),
     participants: ev.participants.map((p) => ({
-      id: p.id, name: p.name, org: p.org, deviceCode: p.deviceCode || '',
+      id: p.id, name: p.name, org: p.org, code: p.code || '', deviceCode: p.deviceCode || '',
     })),
     winners: [...ev.winners]
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
       .map((w) => ({
-        id: w.id, name: w.name, org: w.org, deviceCode: w.deviceCode || '',
-        prizeName: w.prizeName, level: w.level, mode: w.mode, createdAt: w.createdAt,
+        id: w.id, participantId: w.participantId || null, name: w.name, org: w.org,
+        code: w.code || '', deviceCode: w.deviceCode || '',
+        prizeId: w.prizeId, prizeName: w.prizeName, level: w.level, mode: w.mode,
+        status: w.status || 'active', createdAt: w.createdAt,
       })),
     hongbao: ev.type === 'hongbao' && ev.hongbao ? hongbaoStateView(ev) : undefined,
     stats: eventStats(ev),
@@ -559,9 +572,9 @@ function parseEventInput(body, base = {}) {
   if (!name) return { error: '活动标题不能为空' }
   const status = body.status ?? base.status ?? 'open'
   if (!['open', 'closed'].includes(status)) return { error: '活动状态不正确' }
-  // 类型：刮刮乐/大转盘/红包雨/滚动抽奖。新建未指定默认滚动抽奖。
+  // 类型：刮刮乐/大转盘/红包雨/滚动抽奖/礼花炮。新建未指定默认滚动抽奖。
   const type = body.type ?? base.type ?? 'roll'
-  if (!EVENT_TYPES.includes(type)) return { error: '活动类型不正确（刮刮乐/大转盘/红包雨/滚动抽奖）' }
+  if (!EVENT_TYPES.includes(type)) return { error: '活动类型不正确（刮刮乐/大转盘/红包雨/滚动抽奖/礼花炮）' }
   let hongbaoConfig = null
   if (type === 'hongbao') {
     const baseCfg = base.hongbao || {}
@@ -642,12 +655,18 @@ function parseRosterText(text) {
       else rest.push(p)
     }
     const name = cleanStr(rest[0] || '', 40)
-    const org = cleanStr(rest.slice(1).join(' ') || '', 80)
+    let org = cleanStr(rest[1] || '', 80)
+    let code = ''
+    if (rest.length > 2) {
+      const tail = rest.slice(2).join(' ').trim()
+      if (/^[A-Za-z0-9][A-Za-z0-9_-]{0,29}$/.test(tail)) code = tail
+      else org = cleanStr([rest[1], ...rest.slice(2)].filter(Boolean).join(' '), 80)
+    }
     if (!name) {
       errors.push({ line: idx + 1, text: raw.slice(0, 80), reason: '缺少姓名' })
       return
     }
-    items.push({ name, org, phone })
+    items.push({ name, org, phone, code })
   })
   return { items, errors }
 }
@@ -663,6 +682,7 @@ function addWinner(ev, { participant, name, org, phone, prize, mode, batchId, de
     participantId: participant?.id || null,
     name: name || participant?.name || '',
     org: org ?? participant?.org ?? '',
+    code: participant?.code || '',
     phone: phone ?? participant?.phone ?? '',
     deviceCode: deviceCode ?? participant?.deviceCode ?? '',
     prizeId: prize.id,
@@ -691,9 +711,10 @@ function drawRoll(ev, body) {
   const allowRepeat = body.allowRepeat === undefined ? ev.allowRepeat : Boolean(body.allowRepeat)
   let pool = ev.participants
   if (!allowRepeat) {
-    const wonIds = new Set(ev.winners.map((w) => w.participantId).filter(Boolean))
-    const wonPhones = new Set(ev.winners.map((w) => w.phone).filter(Boolean))
-    const wonDevices = new Set(ev.winners.map((w) => w.deviceCode).filter(Boolean))
+    const activeWinners = ev.winners.filter(isActiveWinner)
+    const wonIds = new Set(activeWinners.map((w) => w.participantId).filter(Boolean))
+    const wonPhones = new Set(activeWinners.map((w) => w.phone).filter(Boolean))
+    const wonDevices = new Set(activeWinners.map((w) => w.deviceCode).filter(Boolean))
     pool = pool.filter((p) =>
       !wonIds.has(p.id) &&
       !(p.phone && wonPhones.has(p.phone)) &&
@@ -897,6 +918,79 @@ function scratchReveal(ev, ticketId) {
       : { win: false, prizeName: '谢谢参与', level: '', name: ticket.name, deviceCode: ticket.deviceCode || '' },
     winner,
   }
+}
+
+/* ---- 礼花炮（服务端先定人中奖并落记录，前端只播开炮动画） ---- */
+
+/** 可抽奖池：未中奖（或允许重复中奖）且未弃权的参与者；退回奖池的人自动回池。 */
+function confettiPool(ev) {
+  const absentIds = new Set(ev.winners
+    .filter((w) => w.status === 'absent')
+    .map((w) => w.participantId).filter(Boolean))
+  const activeIds = new Set(ev.winners
+    .filter((w) => w.mode === 'confetti' && isActiveWinner(w))
+    .map((w) => w.participantId).filter(Boolean))
+  return ev.participants.filter((p) => !absentIds.has(p.id) && (ev.allowRepeat || !activeIds.has(p.id)))
+}
+function confettiWinnerView(ev, w) {
+  const prize = ev.prizes.find((p) => p.id === w.prizeId)
+  const pv = prize ? prizeView(ev, prize) : null
+  return {
+    id: w.id, participantId: w.participantId || null, name: w.name, org: w.org || '',
+    code: w.code || '', deviceCode: w.deviceCode || '',
+    prizeId: w.prizeId, prizeName: w.prizeName, level: w.level || '',
+    status: w.status || 'active', createdAt: w.createdAt,
+    remaining: pv ? pv.remaining : null, quantity: pv ? pv.quantity : null,
+  }
+}
+function drawConfetti(ev, body) {
+  if (ev.type !== 'confetti') return { status: 400, code: 'NOT_CONFETTI', message: '本场不是礼花炮活动。' }
+  if (ev.status !== 'open') return { status: 403, code: 'EVENT_CLOSED', message: '本场抽奖尚未开启或已经结束。' }
+  const prize = ev.prizes.find((p) => p.id === body.prizeId)
+  if (!prize) return { status: 400, code: 'PRIZE_REQUIRED', message: '请先选择要开的奖项档位。' }
+  if (prize.kind === 'thanks') return { status: 400, code: 'INVALID_PRIZE', message: '「谢谢参与」不能用于礼花炮。' }
+  const remaining = prize.quantity - prizeWonCount(ev, prize.id)
+  if (remaining <= 0) return { status: 409, code: 'PRIZE_EXHAUSTED', message: `「${prize.name}」名额已抽完，可现场加奖或换档。` }
+  const pool = confettiPool(ev)
+  if (!pool.length) return { status: 409, code: 'POOL_EMPTY', message: '奖池已空：没有可抽的参与者（已中奖/弃权者不再进池）。' }
+  const participant = pool[randInt(pool.length)]
+  const winner = addWinner(ev, { participant, prize, mode: 'confetti' })
+  winner.status = 'active'
+  winner.code = participant.code || ''
+  ev.updatedAt = nowIso()
+  saveDb()
+  return {
+    winner: confettiWinnerView(ev, winner),
+    prize: prizeView(ev, prize),
+    prizes: prizeStats(ev),
+    poolRemaining: confettiPool(ev).length,
+  }
+}
+function addConfettiPrize(ev, body) {
+  if (ev.type !== 'confetti') return { status: 400, code: 'NOT_CONFETTI', message: '本场不是礼花炮活动。' }
+  const prize = ev.prizes.find((p) => p.id === body.prizeId)
+  if (!prize || prize.kind === 'thanks') return { status: 404, code: 'NOT_FOUND', message: '奖项档位不存在。' }
+  prize.quantity += 1
+  const log = {
+    id: uid(), type: 'add', prizeId: prize.id, prizeName: prize.name, level: prize.level || '',
+    delta: 1, quantityAfter: prize.quantity, at: nowIso(),
+  }
+  ev.confettiLogs.push(log)
+  ev.updatedAt = nowIso()
+  saveDb()
+  return { log, prize: prizeView(ev, prize), prizes: prizeStats(ev) }
+}
+/** 退回奖池（returned：记录作废、名额恢复、人回池）/ 缺席弃权（absent：名额恢复、人本活动不再抽中）。 */
+function settleConfettiWinner(ev, winnerId, status) {
+  if (ev.type !== 'confetti') return { status: 400, code: 'NOT_CONFETTI', message: '本场不是礼花炮活动。' }
+  const w = ev.winners.find((x) => x.id === winnerId && x.mode === 'confetti')
+  if (!w) return { status: 404, code: 'NOT_FOUND', message: '中奖记录不存在。' }
+  if (!isActiveWinner(w)) return { status: 409, code: 'ALREADY_SETTLED', message: '这条记录已经处理过了。' }
+  w.status = status
+  w.statusAt = nowIso()
+  ev.updatedAt = nowIso()
+  saveDb()
+  return { winner: confettiWinnerView(ev, w), prizes: prizeStats(ev) }
 }
 
 /** 手机扫码加入名单（滚动抽奖入池 / 大转盘参与）：收集开填姓名+手机号查重，
@@ -1235,6 +1329,32 @@ async function handleDrawRoutes(req, res, ev, sub, ip, { isPublic }) {
     const r = scratchReveal(ev, start.ticketId)
     return sendJson(res, 200, { ok: true, ...r, stats: eventStats(ev) })
   }
+  /* 礼花炮：开炮（服务端先定结果落记录）、临时加奖、退回奖池、缺席弃权 */
+  if (sub === 'draw/confetti' && method === 'POST') {
+    if (!limitDraw()) return sendError(res, 429, 'RATE_LIMITED', '操作太频繁，请稍后再试。')
+    const body = await readBody(req)
+    const r = drawConfetti(ev, body)
+    if (r.status) return sendError(res, r.status, r.code, r.message)
+    return sendJson(res, 200, { ok: true, ...r, stats: eventStats(ev) })
+  }
+  if (sub === 'confetti/prize-add' && method === 'POST') {
+    if (!limitDraw()) return sendError(res, 429, 'RATE_LIMITED', '操作太频繁，请稍后再试。')
+    const body = await readBody(req)
+    const r = addConfettiPrize(ev, body)
+    if (r.status) return sendError(res, r.status, r.code, r.message)
+    return sendJson(res, 200, { ok: true, ...r, stats: eventStats(ev) })
+  }
+  const confettiSettle = sub.match(/^confetti\/winners\/([^/]+)\/(return|absent)$/)
+  if (confettiSettle && method === 'POST') {
+    if (!limitDraw()) return sendError(res, 429, 'RATE_LIMITED', '操作太频繁，请稍后再试。')
+    await readBody(req).catch(() => ({}))
+    const r = settleConfettiWinner(
+      ev, decodeURIComponent(confettiSettle[1]),
+      confettiSettle[2] === 'return' ? 'returned' : 'absent',
+    )
+    if (r.status) return sendError(res, r.status, r.code, r.message)
+    return sendJson(res, 200, { ok: true, ...r, stats: eventStats(ev) })
+  }
   return null // 不是抽奖路由，交给调用方继续匹配
 }
 
@@ -1380,7 +1500,8 @@ async function handleApi(req, res, pathname, query) {
 
       /* 参与名单 */
       if (sub === 'participants' && method === 'GET') {
-        const wonIds = new Set(ev.winners.map((w) => w.participantId).filter(Boolean))
+        const wonIds = new Set(ev.winners.filter(isActiveWinner).map((w) => w.participantId).filter(Boolean))
+        const absentIds = new Set(ev.winners.filter((w) => w.status === 'absent').map((w) => w.participantId).filter(Boolean))
         const hbByParticipant = new Map()
         if (ev.type === 'hongbao' && ev.hongbao) {
           for (const r of hongbaoRanking(ev)) {
@@ -1392,6 +1513,7 @@ async function handleApi(req, res, pathname, query) {
           return {
             ...participantView(p),
             won: wonIds.has(p.id) || Boolean(hb),
+            absent: absentIds.has(p.id),
             hbCount: hb?.count || 0,
             hbTotal: hb?.total || 0,
             hbPrizes: hb?.prizes || [],
@@ -1409,6 +1531,7 @@ async function handleApi(req, res, pathname, query) {
           items = body.items.map((it) => ({
             name: cleanStr(it?.name, 40),
             org: cleanStr(it?.org, 80),
+            code: cleanStr(it?.code, 30),
             phone: normalizePhone(it?.phone),
           })).filter((it) => it.name)
         } else {
@@ -1501,12 +1624,14 @@ async function handleApi(req, res, pathname, query) {
           list = list.filter((w) =>
             w.name.toLowerCase().includes(q) ||
             (w.org || '').toLowerCase().includes(q) ||
+            (w.code || '').toLowerCase().includes(q) ||
             (w.phone || '').includes(q) ||
             (w.deviceCode || '').toLowerCase().includes(q) ||
             w.prizeName.toLowerCase().includes(q))
         }
         return sendJson(res, 200, {
           ok: true, winners: list, prizes: prizeStats(ev), stats: eventStats(ev),
+          confettiLogs: ev.type === 'confetti' ? [...ev.confettiLogs].reverse() : undefined,
         })
       }
       if (sub === 'winners' && method === 'DELETE') {
@@ -1516,6 +1641,7 @@ async function handleApi(req, res, pathname, query) {
         ev.winners = []
         ev.scratchTickets = []
         ev.wheelSpins = []
+        ev.confettiLogs = []
         if (ev.type === 'hongbao' && ev.hongbao) resetHongbao(ev)
         ev.updatedAt = nowIso()
         saveDb()
@@ -1556,13 +1682,22 @@ async function handleApi(req, res, pathname, query) {
       }
       if (sub === 'export.csv' && method === 'GET') {
         const list = [...ev.winners].sort((a, b) => a.createdAt.localeCompare(b.createdAt))
-        const rows = [
-          ['序号', '姓名', '单位', '手机号', '设备编号', '奖项等级', '奖品', '玩法', '中奖时间'],
-          ...list.map((w, i) => [
-            i + 1, w.name, w.org, w.phone, w.deviceCode || '', w.level, w.prizeName,
-            MODE_LABEL[w.mode] || w.mode, fmtTime(w.createdAt),
-          ]),
-        ]
+        const rows = ev.type === 'confetti'
+          ? [
+            ['序号', '姓名', '部门', '编号', '手机号', '奖项档位', '奖品', '玩法', '状态', '中奖时间'],
+            ...list.map((w, i) => [
+              i + 1, w.name, w.org, w.code || '', w.phone, w.level, w.prizeName,
+              MODE_LABEL[w.mode] || w.mode, CONFETTI_STATUS_LABEL[w.status || 'active'] || w.status,
+              fmtTime(w.createdAt),
+            ]),
+          ]
+          : [
+            ['序号', '姓名', '单位', '手机号', '设备编号', '奖项等级', '奖品', '玩法', '中奖时间'],
+            ...list.map((w, i) => [
+              i + 1, w.name, w.org, w.phone, w.deviceCode || '', w.level, w.prizeName,
+              MODE_LABEL[w.mode] || w.mode, fmtTime(w.createdAt),
+            ]),
+          ]
         const csv = '\uFEFF' + rows.map((r) => r.map(csvEscape).join(',')).join('\r\n') + '\r\n'
         const filename = `${ev.name.replace(/[\\/:*?"<>|]/g, '_')}-中奖记录.csv`
         res.writeHead(200, {

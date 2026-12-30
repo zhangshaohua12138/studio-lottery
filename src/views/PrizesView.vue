@@ -12,6 +12,7 @@ const event = ref(null)
 const loading = ref(false)
 /* 谢谢参与扇区与转盘权重只对大转盘（及存量三玩法）有意义 */
 const isWheel = computed(() => event.value?.type === 'wheel' || event.value?.legacy)
+const isConfetti = computed(() => event.value?.type === 'confetti')
 const toolbarHint = computed(() => {
   if (!event.value) return ''
   if (event.value.type === 'scratch' && !event.value.legacy) {
@@ -19,6 +20,9 @@ const toolbarHint = computed(() => {
   }
   if (event.value.type === 'roll' && !event.value.legacy) {
     return '滚动抽奖按奖品数量抽取，中奖者默认移出奖池（活动设置可改）。'
+  }
+  if (isConfetti.value) {
+    return '礼花炮按档位配奖项：档位名（如一等奖）、奖品名、名额；大屏开炮时按剩余名额抽取，可现场临时加奖。'
   }
   return '转盘扇区与刮卡选奖按权重/剩余数量分配；加一个「谢谢参与」可让转盘有落空扇区。'
 })
@@ -186,16 +190,16 @@ async function remove(p) {
   </div>
   <div v-else>
     <div class="toolbar">
-      <el-button type="primary" :icon="Plus" @click="openCreate">添加奖品</el-button>
+      <el-button type="primary" :icon="Plus" @click="openCreate">{{ isConfetti ? '添加奖项档位' : '添加奖品' }}</el-button>
       <span class="muted small">{{ toolbarHint }}</span>
     </div>
     <el-card shadow="never">
       <el-empty v-if="!loading && !prizes.length" description="还没有奖品，先添加：一等奖、二等奖、幸运奖…" :image-size="70" />
       <el-table v-else v-loading="loading" :data="prizes" stripe>
-        <el-table-column prop="level" label="等级" width="120">
+        <el-table-column prop="level" :label="isConfetti ? '档位名' : '等级'" width="120">
           <template #default="{ row }">{{ row.level || '—' }}</template>
         </el-table-column>
-        <el-table-column prop="name" label="奖品名称" min-width="180" />
+        <el-table-column prop="name" :label="isConfetti ? '奖品名' : '奖品名称'" min-width="180" />
         <el-table-column label="类型" width="110">
           <template #default="{ row }">
             <el-tag v-if="row.kind === 'thanks'" type="info" round>谢谢参与</el-tag>
@@ -217,7 +221,7 @@ async function remove(p) {
       </el-table>
     </el-card>
 
-    <el-dialog v-model="dialogOpen" :title="editing ? '编辑奖品' : '添加奖品'" width="min(520px, 94vw)">
+    <el-dialog v-model="dialogOpen" :title="editing ? (isConfetti ? '编辑奖项档位' : '编辑奖品') : (isConfetti ? '添加奖项档位' : '添加奖品')" width="min(520px, 94vw)">
       <el-form label-width="100px">
         <el-form-item v-if="isWheel" label="类型">
           <el-radio-group v-model="form.kind">
@@ -225,14 +229,14 @@ async function remove(p) {
             <el-radio value="thanks">谢谢参与（转盘落空扇区）</el-radio>
           </el-radio-group>
         </el-form-item>
-        <el-form-item label="奖品名称" required>
+        <el-form-item :label="isConfetti ? '奖品名' : '奖品名称'" required>
           <el-input v-model="form.name" maxlength="60"
             :placeholder="form.kind === 'thanks' ? '谢谢参与' : '如：华为平板 / 200 元红包'" />
         </el-form-item>
-        <el-form-item label="等级">
+        <el-form-item :label="isConfetti ? '档位名' : '等级'">
           <el-input v-model="form.level" maxlength="30" placeholder="如：一等奖 / 二等奖 / 幸运奖，可空" />
         </el-form-item>
-        <el-form-item label="数量">
+        <el-form-item :label="isConfetti ? '名额' : '数量'">
           <el-input-number v-model="form.quantity" :min="1" :max="100000" />
           <span class="hint">{{ form.kind === 'thanks' ? '谢谢参与不扣数量' : '抽完即止' }}</span>
         </el-form-item>

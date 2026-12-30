@@ -4,6 +4,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { HONGBAO_STATE_LABEL, api, fmtMoney, hongbaoUrl, screenUrl } from '../api.js'
 import WheelCanvas from '../components/WheelCanvas.vue'
 import PacketRain from '../components/PacketRain.vue'
+import ConfettiCannon from '../components/ConfettiCannon.vue'
 
 const props = defineProps({ eventId: { type: String, required: true } })
 const emit = defineEmits(['unauthorized', 'navigate', 'event-updated'])
@@ -21,6 +22,7 @@ const wheelSectors = computed(() =>
 const visibleModes = computed(() =>
   event.value?.legacy ? ['roll', 'wheel', 'scratch'] : [event.value?.type || 'roll'])
 const isHongbao = computed(() => event.value?.type === 'hongbao')
+const isConfetti = computed(() => event.value?.type === 'confetti')
 let tabInitialized = false
 
 async function load() {
@@ -297,7 +299,12 @@ function resetFlipCards() {
       <el-empty v-else description="加载红包雨状态中…" :image-size="70" />
     </el-card>
 
-    <el-card v-else shadow="never">
+    <!-- 礼花炮大屏玩法（与管理端同一套，token 直连服务端） -->
+    <el-card v-if="isConfetti && event" shadow="never" class="confetti-card">
+      <ConfettiCannon :token="event.token" embedded />
+    </el-card>
+
+    <el-card v-else-if="!isHongbao" shadow="never">
       <el-tabs v-model="tab" :class="{ 'single-mode': visibleModes.length === 1 }">
         <!-- 滚动抽奖（摇号） -->
         <el-tab-pane v-if="visibleModes.includes('roll')" label="滚动抽奖（摇号）" name="roll">
@@ -404,6 +411,7 @@ function resetFlipCards() {
 
 <style scoped>
 .block { margin-bottom: 14px; }
+.confetti-card :deep(.el-card__body) { padding: 0; }
 /* 单玩法活动不显示页签头，玩法页即类型本身 */
 .single-mode :deep(.el-tabs__header) { display: none; }
 .controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }

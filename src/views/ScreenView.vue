@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { TYPE_LABEL, api } from '../api.js'
 import WheelCanvas from '../components/WheelCanvas.vue'
 import HongbaoBoard from '../components/HongbaoBoard.vue'
+import ConfettiCannon from '../components/ConfettiCannon.vue'
 
 /* 大屏页（免登录 token 链接）：深色喜庆大字，玩法由活动类型决定
    （存量活动保留三种玩法页签；红包雨走 HongbaoBoard 飘红包大屏）；
@@ -138,6 +139,7 @@ function resetFlip() {
 
 <template>
   <HongbaoBoard v-if="event?.type === 'hongbao'" :token="token" />
+  <ConfettiCannon v-else-if="event?.type === 'confetti'" :token="token" />
   <div v-else class="screen">
     <div class="lanterns" aria-hidden="true"><span v-for="i in 7" :key="i" class="lantern">福</span></div>
     <div v-if="error" class="screen-error">{{ error }}</div>

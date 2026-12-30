@@ -21,11 +21,17 @@ const filtered = computed(() => {
   return participants.value.filter((p) =>
     p.name.toLowerCase().includes(q) ||
     (p.org || '').toLowerCase().includes(q) ||
+    (p.code || '').toLowerCase().includes(q) ||
     (p.phone || '').includes(q) ||
     (p.deviceCode || '').toLowerCase().includes(q))
 })
 const wonCount = computed(() => participants.value.filter((p) => p.won).length)
 const isHongbao = computed(() => event.value?.type === 'hongbao')
+const isConfetti = computed(() => event.value?.type === 'confetti')
+const importPlaceholder = computed(() =>
+  isConfetti.value
+    ? '张三,市场部,A001,13800000001\n李四,技术部,B002\n王五'
+    : '张三,市场部,13800000001\n李四,技术部,13800000002\n王五')
 
 async function load() {
   loading.value = true
@@ -94,8 +100,13 @@ async function clearAll() {
     <el-card shadow="never" class="block">
       <template #header><span class="sec-title">导入参与名单</span></template>
       <p class="muted small tip">
-        一行一人，格式：姓名,单位,手机号（单位、手机号可空，只有姓名也可）。
-        支持从 Excel 直接复制三列粘贴；重复的人自动跳过（有手机号按手机号去重，无手机号按姓名+单位）。
+        <template v-if="isConfetti">
+          一行一人，格式：姓名,部门,编号,手机号（部门、编号、手机号可空，只有姓名也可；姓名必填）。
+        </template>
+        <template v-else>
+          一行一人，格式：姓名,单位,手机号（单位、手机号可空，只有姓名也可）。
+        </template>
+        支持从 Excel 直接复制粘贴；重复的人自动跳过（有手机号按手机号去重，无手机号按姓名+单位）。
         <template v-if="isHongbao && event && !event.collectInfo">
           本场红包雨免填参与：参会者扫抢包码以「匿名·设备编号」加入（设备防重复），下方是已加入名单与抢包战绩。
         </template>
@@ -111,7 +122,7 @@ async function clearAll() {
       </p>
       <el-input
         v-model="importText" type="textarea" :rows="7"
-        placeholder="张三,市场部,13800000001&#10;李四,技术部,13800000002&#10;王五"
+        :placeholder="importPlaceholder"
       />
       <div class="actions">
         <el-button type="primary" :icon="Upload" :loading="importing" @click="doImport">导入名单</el-button>
@@ -144,8 +155,11 @@ async function clearAll() {
       <el-table v-else v-loading="loading" :data="filtered" stripe max-height="560" empty-text="没有匹配的名单">
         <el-table-column type="index" label="#" width="56" />
         <el-table-column prop="name" label="姓名" min-width="120" />
-        <el-table-column prop="org" label="单位" min-width="140">
+        <el-table-column prop="org" :label="isConfetti ? '部门' : '单位'" min-width="140">
           <template #default="{ row }">{{ row.org || '—' }}</template>
+        </el-table-column>
+        <el-table-column v-if="isConfetti" prop="code" label="编号" min-width="100">
+          <template #default="{ row }">{{ row.code || '—' }}</template>
         </el-table-column>
         <el-table-column prop="phone" label="手机号" min-width="140">
           <template #default="{ row }">{{ row.phone || '—' }}</template>
@@ -168,7 +182,8 @@ async function clearAll() {
         </el-table-column>
         <el-table-column v-else label="状态" width="110">
           <template #default="{ row }">
-            <el-tag v-if="row.won" type="warning" round>已中奖</el-tag>
+            <el-tag v-if="row.absent" type="danger" round>已弃权</el-tag>
+            <el-tag v-else-if="row.won" type="warning" round>已中奖</el-tag>
             <el-tag v-else type="info" round>奖池中</el-tag>
           </template>
         </el-table-column>

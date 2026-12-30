@@ -139,6 +139,15 @@ export const api = {
   drawWheel: (id, payload) => request(`${ev(id)}/draw/wheel`, { method: 'POST', body: payload }),
   scratchFlip: (id) => request(`${ev(id)}/scratch/flip`, { method: 'POST', body: {} }),
 
+  /* 礼花炮（管理端） */
+  drawConfetti: (id, payload) => request(`${ev(id)}/draw/confetti`, { method: 'POST', body: payload }),
+  confettiAddPrize: (id, prizeId) =>
+    request(`${ev(id)}/confetti/prize-add`, { method: 'POST', body: { prizeId } }),
+  confettiReturn: (id, winnerId) =>
+    request(`${ev(id)}/confetti/winners/${encodeURIComponent(winnerId)}/return`, { method: 'POST', body: {} }),
+  confettiAbsent: (id, winnerId) =>
+    request(`${ev(id)}/confetti/winners/${encodeURIComponent(winnerId)}/absent`, { method: 'POST', body: {} }),
+
   /* 公开（大屏 / 手机刮卡 / 扫码加入，token 免登录） */
   publicEvent: (token) => request(pub(token), { auth: false }),
   publicJoin: (token, payload) =>
@@ -147,6 +156,15 @@ export const api = {
     request(`${pub(token)}/draw/roll`, { method: 'POST', body: payload, auth: false }),
   publicWheel: (token, payload) =>
     request(`${pub(token)}/draw/wheel`, { method: 'POST', body: payload, auth: false }),
+  /* 礼花炮公开（大屏 token 免登录，服务端判定） */
+  publicConfettiDraw: (token, payload) =>
+    request(`${pub(token)}/draw/confetti`, { method: 'POST', body: payload, auth: false }),
+  publicConfettiAddPrize: (token, prizeId) =>
+    request(`${pub(token)}/confetti/prize-add`, { method: 'POST', body: { prizeId }, auth: false }),
+  publicConfettiReturn: (token, winnerId) =>
+    request(`${pub(token)}/confetti/winners/${encodeURIComponent(winnerId)}/return`, { method: 'POST', body: {}, auth: false }),
+  publicConfettiAbsent: (token, winnerId) =>
+    request(`${pub(token)}/confetti/winners/${encodeURIComponent(winnerId)}/absent`, { method: 'POST', body: {}, auth: false }),
   publicScratchFlip: (token) =>
     request(`${pub(token)}/scratch/flip`, { method: 'POST', body: {}, auth: false }),
   scratchStart: (token, payload) =>
@@ -184,10 +202,11 @@ export const api = {
   },
 }
 
-export const MODE_LABEL = { roll: '滚动抽奖', wheel: '大转盘', scratch: '刮刮乐', hongbao: '红包雨' }
-/** 活动类型（左菜单/快捷创建顺序：刮刮乐、大转盘、红包雨、滚动抽奖） */
-export const TYPE_LABEL = { scratch: '刮刮乐', wheel: '大转盘', hongbao: '红包雨', roll: '滚动抽奖' }
-export const EVENT_TYPES = ['scratch', 'wheel', 'hongbao', 'roll']
+export const MODE_LABEL = { roll: '滚动抽奖', wheel: '大转盘', scratch: '刮刮乐', hongbao: '红包雨', confetti: '礼花炮' }
+/** 活动类型（左菜单/快捷创建顺序：刮刮乐、大转盘、红包雨、滚动抽奖、礼花炮） */
+export const TYPE_LABEL = { scratch: '刮刮乐', wheel: '大转盘', hongbao: '红包雨', roll: '滚动抽奖', confetti: '礼花炮' }
+export const EVENT_TYPES = ['scratch', 'wheel', 'hongbao', 'roll', 'confetti']
+export const CONFETTI_STATUS_LABEL = { active: '有效', returned: '已退回（作废）', absent: '缺席弃权' }
 export const HONGBAO_STATE_LABEL = { waiting: '待开始', running: '进行中', ended: '已结束' }
 export function fmtMoney(v, unit = '元') {
   const n = Number(v || 0)
