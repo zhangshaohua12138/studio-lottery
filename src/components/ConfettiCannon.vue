@@ -63,11 +63,47 @@ const absentIds = computed(() => new Set(confettiWinners.value
   .map((w) => w.participantId).filter(Boolean)))
 const poolParticipants = computed(() => participants.value.filter((p) =>
   !absentIds.value.has(p.id) && (event.value?.allowRepeat || !activeWinnerIds.value.has(p.id))))
-const wallParticipants = computed(() => participants.value.map((p, i) => ({
-  ...p,
-  idx: i,
-  state: absentIds.value.has(p.id) ? 'absent' : activeWinnerIds.value.has(p.id) ? 'won' : 'pool',
-})))
+const slotOrder = ref([])
+let pendingShuffle = true
+const wallParticipants = computed(() => {
+  const list = participants.value
+  if (!list.length) return []
+  const byId = new Map(list.map((p) => [p.id, p]))
+  const order = slotOrder.value.length ? slotOrder.value.filter((id) => byId.has(id)) : list.map((p) => p.id)
+  const seen = new Set(order)
+  for (const p of list) if (!seen.has(p.id)) order.push(p.id)
+  return order.map((id, i) => {
+    const p = byId.get(id)
+    return {
+      ...p,
+      idx: i,
+      state: absentIds.value.has(p.id) ? 'absent' : activeWinnerIds.value.has(p.id) ? 'won' : 'pool',
+    }
+  })
+})
+/* 待开炮时把可抽姓名随机打乱到剩余格子；已中/弃权的格子保持原位 */
+function reshuffleWall() {
+  const ids = participants.value.map((p) => p.id)
+  if (!ids.length) return
+  const terminal = (id) => id === justWonId.value || activeWinnerIds.value.has(id) || absentIds.value.has(id)
+  const slots = slotOrder.value.filter((id) => ids.includes(id))
+  for (const id of ids) if (!slots.includes(id)) slots.push(id)
+  const poolSlots = []
+  const poolIds = []
+  slots.forEach((id, i) => {
+    if (!terminal(id)) { poolSlots.push(i); poolIds.push(id) }
+  })
+  const shuffled = poolIds.slice()
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    const tmp = shuffled[i]
+    shuffled[i] = shuffled[j]
+    shuffled[j] = tmp
+  }
+  if (shuffled.length > 1 && shuffled.every((id, i) => id === poolIds[i])) shuffled.push(shuffled.shift())
+  poolSlots.forEach((slot, k) => { slots[slot] = shuffled[k] })
+  slotOrder.value = slots
+}
 const selectedPrize = computed(() => prizes.value.find((p) => p.id === selectedPrizeId.value) || null)
 const animating = computed(() => phase.value !== 'idle')
 const pinkMode = computed(() => Boolean(resultCard.value) || phase.value === 'burst' || phase.value === 'reveal')
@@ -103,6 +139,10 @@ async function load() {
     const data = await api.publicEvent(props.token)
     event.value = data.event
     ensureSelectedPrize()
+    if (pendingShuffle && !animating.value && !resultCard.value) {
+      reshuffleWall()
+      pendingShuffle = false
+    }
     if (phase.value === 'idle' && !resultCard.value) setFilmDefault()
     if (error.value) error.value = ''
   } catch (e) {
@@ -414,6 +454,7 @@ async function addPrize(p) {
 async function returnWinner() {
   if (!resultCard.value || settling.value) return
   const name = resultCard.value.name
+  pendingShuffle = true
   settling.value = true
   try {
     const data = await api.publicConfettiReturn(props.token, resultCard.value.id)
@@ -436,6 +477,7 @@ async function absentWinner() {
   if (!resultCard.value || settling.value) return
   const name = resultCard.value.name
   if (!window.confirm(`确认 ${name} 缺席弃权？名额恢复可重抽，该人本活动后续不再被抽中。`)) return
+  pendingShuffle = true
   settling.value = true
   try {
     const data = await api.publicConfettiAbsent(props.token, resultCard.value.id)
@@ -457,6 +499,7 @@ async function absentWinner() {
 function dismissCard() {
   resultCard.value = null
   phase.value = 'idle'
+  reshuffleWall()
   setFilmDefault()
 }
 </script>
